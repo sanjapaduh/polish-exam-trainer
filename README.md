@@ -9,7 +9,7 @@ needed for EU long-term residence and citizenship.
 
 Interface languages: Russian and Ukrainian. B1 tasks are always in Polish.
 
-> Status: early development (stage 2 of 7, citizenship quiz). The bot is not public yet.
+> Status: early development (stage 3 of 7, result card and referrals). The bot is not public yet.
 
 ## Quick start
 
@@ -23,7 +23,23 @@ docker compose up --build
 This starts PostgreSQL, Redis and the bot. On start the bot applies database migrations and loads
 questions into the database. Open your bot in Telegram and send `/start`.
 
-Commands: `/start`, `/quiz`, `/delete_me`, and `/dev_quiz` in development mode.
+Commands: `/start`, `/quiz`, `/review`, `/delete_me`, and `/dev_quiz` in development mode.
+
+### One-time setup in @BotFather
+
+The "Send to a friend" button shares the result card through inline mode. Enable it once:
+
+1. `/setinline`: choose the bot, enter a placeholder such as `result`.
+2. `/setinlinefeedback`: choose the bot, set `100%`. Telegram then reports each sent card,
+   which is counted as the `result_shared` event.
+
+## Sharing and referrals
+
+- After a full quiz the bot sends a 1080x1350 PNG card (no personal data) with the user's
+  referral link `t.me/<bot>?start=ref_<code>` in the caption.
+- When an invited friend finishes the quiz for the first time, the inviter gets a message and the
+  detailed review (correct answers, explanations, sources) opens: `/review`.
+- The card uses DejaVu Sans (`src/polish_exam_trainer/assets/fonts`, free license, Cyrillic).
 
 ## Questions
 
