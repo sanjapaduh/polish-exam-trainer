@@ -1,6 +1,8 @@
 from datetime import date, datetime
+from enum import StrEnum
+from typing import Any
 
-from sqlalchemy import BigInteger, ForeignKey, String
+from sqlalchemy import JSON, BigInteger, Enum, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from polish_exam_trainer.db.base import Base, utcnow
@@ -34,3 +36,66 @@ class Event(Base):
     name: Mapped[str] = mapped_column(String(64), index=True)
     source: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class QuestionStatus(StrEnum):
+    DRAFT = "draft"  # written or generated, not checked yet
+    REVIEWED = "reviewed"  # checked by a human; the only status shown to users
+    ARCHIVED = "archived"  # no longer used
+
+
+def _enum_values(enum: type[StrEnum]) -> list[str]:
+    return [member.value for member in enum]
+
+
+class Question(Base):
+    __tablename__ = "questions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(64), unique=True)
+    exam_type: Mapped[str] = mapped_column(String(32), index=True)
+    section: Mapped[str] = mapped_column(String(64))
+    status: Mapped[QuestionStatus] = mapped_column(
+        Enum(QuestionStatus, native_enum=False, length=16, values_callable=_enum_values),
+        default=QuestionStatus.DRAFT,
+    )
+    correct_option: Mapped[int]
+    # {"ru": {"text": ..., "options": [4 items], "explanation": ...}, "uk": {...}}
+    content: Mapped[dict[str, Any]] = mapped_column(JSON)
+    source_url: Mapped[str] = mapped_column(String(500))
+    checked_at: Mapped[date | None]
+    expires_at: Mapped[date | None]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
+
+
+class Attempt(Base):
+    __tablename__ = "attempts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    exam_type: Mapped[str] = mapped_column(String(32))
+    is_dev: Mapped[bool] = mapped_column(default=False)
+    started_at: Mapped[datetime]
+    deadline_at: Mapped[datetime]
+    finished_at: Mapped[datetime | None]
+    # {"history_geo_society": 21, ...}; filled when the attempt is finished
+    section_scores: Mapped[dict[str, int] | None] = mapped_column(JSON)
+    passed: Mapped[bool | None]
+
+
+class Answer(Base):
+    """One question of an attempt. Rows are created at start; the choice is filled in later."""
+
+    __tablename__ = "answers"
+    __table_args__ = (UniqueConstraint("attempt_id", "question_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    attempt_id: Mapped[int] = mapped_column(
+        ForeignKey("attempts.id", ondelete="CASCADE"), index=True
+    )
+    question_id: Mapped[int] = mapped_column(ForeignKey("questions.id"))
+    position: Mapped[int]
+    selected_option: Mapped[int | None]
+    is_correct: Mapped[bool | None]
+    answered_at: Mapped[datetime | None]
