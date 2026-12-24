@@ -9,7 +9,7 @@ needed for EU long-term residence and citizenship.
 
 Interface languages: Russian and Ukrainian. B1 tasks are always in Polish.
 
-> Status: early development (stage 1 of 7, project skeleton). The bot is not public yet.
+> Status: early development (stage 2 of 7, citizenship quiz). The bot is not public yet.
 
 ## Quick start
 
@@ -20,8 +20,31 @@ cp .env.example .env      # then put your token into BOT_TOKEN
 docker compose up --build
 ```
 
-This starts PostgreSQL, Redis and the bot. Database migrations run automatically on start.
-Open your bot in Telegram and send `/start`.
+This starts PostgreSQL, Redis and the bot. On start the bot applies database migrations and loads
+questions into the database. Open your bot in Telegram and send `/start`.
+
+Commands: `/start`, `/quiz`, `/delete_me`, and `/dev_quiz` in development mode.
+
+## Questions
+
+- `content/` holds 10 sample questions. They are drafts and are never shown in the real quiz.
+- The full question base lives in `questions/` (ignored by git), or any folder set in `QUESTIONS_DIR`.
+  Docker Compose mounts `./questions` read-only.
+- File format: see the docstring in `src/polish_exam_trainer/services/content.py`.
+- Only a person sets `status: reviewed`, after checking the facts and the source. The quiz uses
+  only reviewed questions; if there are not enough for 25/5/5, it does not start.
+
+Check files before starting the bot:
+
+```bash
+uv run python -m polish_exam_trainer.check_questions questions/
+```
+
+## Development mode
+
+`ENVIRONMENT=development` (set in `.env.example`) enables `/dev_quiz`: a short quiz (4/1/1)
+from draft questions, marked as a draft and excluded from analytics. The default is `production`,
+where the command does not exist and the service refuses to start such a quiz.
 
 ## Development
 
