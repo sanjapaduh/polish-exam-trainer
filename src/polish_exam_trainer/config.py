@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     # Backup folder (mounted read-only into the bot in production): the bot reads the mark
     # left by the offsite copy job. Not set locally.
     backup_dir: Path | None = None
+    # rclone destination for encrypted copies, e.g. ovh:polish-exam-backups (empty: not set up).
+    backup_rclone_remote: str | None = None
 
     # Folder with the full question base. It is kept outside git.
     questions_dir: Path | None = None
@@ -92,25 +94,48 @@ class Settings(BaseSettings):
 DEFAULT_DATABASE_PASSWORDS = {"bot", "postgres", "password", ""}
 
 
-# Written into the backup folder after a backup was copied off the server (e.g. by the
-# owner's Windows computer). Contains one UTC time: 2026-12-24T03:15:00Z
+# Marks in the backup folder, each with one UTC time (2026-12-24T03:15:00Z):
+# OFFSITE_PULLED_AT  - newest copy downloaded by the owner's Windows computer;
+# EXTERNAL_COPIED_AT - newest copy uploaded to external storage (written by backup.sh).
 OFFSITE_MARKER = "OFFSITE_PULLED_AT"
+EXTERNAL_MARKER = "EXTERNAL_COPIED_AT"
 OFFSITE_MAX_AGE = timedelta(days=3)
 
 
-def offsite_pulled_at(backup_dir: Path) -> datetime | None:
-    """When a backup was last copied off the server, or None if unknown."""
+def _read_mark(backup_dir: Path, name: str) -> datetime | None:
     try:
-        text = (backup_dir / OFFSITE_MARKER).read_text(encoding="utf-8").strip()
+        text = (backup_dir / name).read_text(encoding="utf-8").strip()
         return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
     except (OSError, ValueError):
         return None
 
 
+def offsite_pulled_at(backup_dir: Path) -> datetime | None:
+    """When a backup was last copied to the owner's computer, or None if unknown."""
+    return _read_mark(backup_dir, OFFSITE_MARKER)
+
+
+def external_copied_at(backup_dir: Path) -> datetime | None:
+    """When a backup was last uploaded to external storage, or None if unknown."""
+    return _read_mark(backup_dir, EXTERNAL_MARKER)
+
+
+def backups_fresh_for_sales(settings: "Settings", now: datetime) -> bool:
+    """New sales need a copy from the last 3 days on the owner's computer AND in external storage.
+
+    Only checked where backups exist (BACKUP_DIR is set, i.e. production); local runs pass.
+    """
+    if settings.backup_dir is None:
+        return True
+    marks = (offsite_pulled_at(settings.backup_dir), external_copied_at(settings.backup_dir))
+    return all(mark is not None and now - mark <= OFFSITE_MAX_AGE for mark in marks)
+
+
 def production_problems(settings: Settings, *, now: datetime | None = None) -> list[str]:
     """Reasons the production bot must not start. Empty list: safe to start.
 
-    Development settings (ENVIRONMENT=development) are not checked here.
+    Development settings (ENVIRONMENT=development) are not checked here. Missing backup copies
+    never stop the bot: they only close new sales (see backups_fresh_for_sales).
     """
     if settings.environment != "production":
         return []
@@ -120,13 +145,4 @@ def production_problems(settings: Settings, *, now: datetime | None = None) -> l
     password = make_url(settings.database_url).password or ""
     if password in DEFAULT_DATABASE_PASSWORDS:
         problems.append("DATABASE_URL uses a default password: set POSTGRES_PASSWORD")
-    if settings.presale_enabled:
-        # The server may disappear (free tier): no selling without a recent copy elsewhere.
-        pulled = offsite_pulled_at(settings.backup_dir) if settings.backup_dir else None
-        moment = now or datetime.now(UTC)
-        if pulled is None or moment - pulled > OFFSITE_MAX_AGE:
-            problems.append(
-                "PRESALE_ENABLED needs an offsite backup copy from the last 3 days "
-                "(see docs/deploy.md, offsite copies)"
-            )
     return problems

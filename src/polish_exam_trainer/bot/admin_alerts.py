@@ -10,7 +10,13 @@ from aiogram.exceptions import TelegramAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from polish_exam_trainer.bot.handlers.payments import fmt_date, telegram_refunder
-from polish_exam_trainer.config import OFFSITE_MAX_AGE, Settings, offsite_pulled_at
+from polish_exam_trainer.config import (
+    OFFSITE_MAX_AGE,
+    Settings,
+    backups_fresh_for_sales,
+    external_copied_at,
+    offsite_pulled_at,
+)
 from polish_exam_trainer.db.base import utcnow
 from polish_exam_trainer.domain.content_health import ContentWarning
 from polish_exam_trainer.domain.payment_rules import schedule_is_stale, warsaw_today
@@ -131,6 +137,49 @@ async def check_offsite_backup(
     await send_admin_alert(bot, settings.admin_ids, text)
 
 
+def _mark_date(moment: datetime | None) -> str:
+    return fmt_date(moment.date()) if moment else "—"
+
+
+async def check_external_backup(
+    bot: Bot,
+    settings: Settings,
+    translator: Translator,
+    *,
+    clock: Callable[[], datetime] = utcnow,
+) -> None:
+    """Warn admins when external storage is set up but got no copy for 3 days."""
+    if settings.backup_dir is None or not settings.backup_rclone_remote:
+        return
+    copied = external_copied_at(settings.backup_dir)
+    if copied is not None and clock() - copied <= OFFSITE_MAX_AGE:
+        return
+    text = translator.t(
+        settings.default_admin_language, "admin_external_stale", date=_mark_date(copied)
+    )
+    await send_admin_alert(bot, settings.admin_ids, text)
+
+
+async def check_sales_paused(
+    bot: Bot,
+    settings: Settings,
+    translator: Translator,
+    *,
+    clock: Callable[[], datetime] = utcnow,
+) -> None:
+    """Tell admins that new sales are closed because backup copies are not fresh."""
+    selling = settings.presale_enabled or settings.sales_enabled
+    if not selling or settings.backup_dir is None or backups_fresh_for_sales(settings, clock()):
+        return
+    text = translator.t(
+        settings.default_admin_language,
+        "admin_sales_paused",
+        offsite=_mark_date(offsite_pulled_at(settings.backup_dir)),
+        external=_mark_date(external_copied_at(settings.backup_dir)),
+    )
+    await send_admin_alert(bot, settings.admin_ids, text)
+
+
 async def content_alerts_loop(
     bot: Bot,
     session_factory: async_sessionmaker[AsyncSession],
@@ -149,10 +198,11 @@ async def content_alerts_loop(
         except Exception:
             logger.exception("Daily payment tasks failed")
             await _alert_task_failed(bot, settings, translator, "payments")
-        try:
-            await check_offsite_backup(bot, settings, translator)
-        except Exception:
-            logger.exception("Offsite backup check failed")
+        for check in (check_offsite_backup, check_external_backup, check_sales_paused):
+            try:
+                await check(bot, settings, translator)
+            except Exception:
+                logger.exception("Backup check %s failed", check.__name__)
         await asyncio.sleep(CHECK_INTERVAL_SECONDS)
 
 

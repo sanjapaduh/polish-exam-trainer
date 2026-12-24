@@ -300,7 +300,11 @@ async def handle_pre_checkout(
         return
     user = await registered_user(session, query.from_user.id)
     language = pick_language(user, query.from_user)
-    key = "presale_full" if error == PreCheckoutError.PRESALE_FULL else "precheckout_failed"
+    keys = {
+        PreCheckoutError.PRESALE_FULL: "presale_full",
+        PreCheckoutError.SALES_PAUSED: "sales_paused",
+    }
+    key = keys.get(error, "precheckout_failed")
     await query.answer(ok=False, error_message=translator.t(language, key))
 
 

@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from polish_exam_trainer.config import Settings
+from polish_exam_trainer.config import Settings, backups_fresh_for_sales
 from polish_exam_trainer.db.base import utcnow
 from polish_exam_trainer.db.models import Purchase, PurchaseStatus, User
 from polish_exam_trainer.db.repositories import EventRepository, UserRepository
@@ -52,6 +52,7 @@ class SaleMode(StrEnum):
 
 class PreCheckoutError(StrEnum):
     NOT_ON_SALE = "not_on_sale"
+    SALES_PAUSED = "sales_paused"  # no fresh backup copies: new sales wait
     WRONG_PRICE = "wrong_price"
     TERMS_NOT_ACCEPTED = "terms_not_accepted"
     SESSION_UNAVAILABLE = "session_unavailable"
@@ -108,6 +109,17 @@ class PaymentService:
     # --- what is on sale ------------------------------------------------------------
 
     def mode(self) -> SaleMode:
+        """What is on sale right now. Without fresh backup copies nothing is."""
+        configured = self._configured_mode()
+        if configured != SaleMode.NONE and self.sales_paused():
+            return SaleMode.NONE
+        return configured
+
+    def sales_paused(self) -> bool:
+        """New sales wait until fresh copies exist on the owner's computer and externally."""
+        return not backups_fresh_for_sales(self._settings, self._clock())
+
+    def _configured_mode(self) -> SaleMode:
         settings = self._settings
         if settings.sales_enabled and settings.trainer_enabled:
             return SaleMode.SALE
@@ -158,6 +170,8 @@ class PaymentService:
         if parsed is None:
             return PreCheckoutError.BAD_PAYLOAD
         mode, session_code = parsed
+        if mode == self._configured_mode() and self.sales_paused():
+            return PreCheckoutError.SALES_PAUSED
         if mode != self.mode():
             return PreCheckoutError.NOT_ON_SALE
         if currency != CURRENCY or total_amount != self._settings.price_stars:
