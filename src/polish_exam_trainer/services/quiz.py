@@ -22,6 +22,7 @@ from polish_exam_trainer.db.repositories import EventRepository
 from polish_exam_trainer.domain.quiz_rules import QuizResult, QuizRules, score_quiz
 from polish_exam_trainer.locales.i18n import DEFAULT_LANGUAGE
 from polish_exam_trainer.services.content import EXAM_CITIZENSHIP, OPTIONS_PER_QUESTION
+from polish_exam_trainer.services.referrals import ReferralService
 
 Clock = Callable[[], datetime]
 
@@ -96,6 +97,9 @@ class QuizService:
         self._clock = clock
         self._rng = rng or random.SystemRandom()
         self._events = EventRepository(session)
+        self._referrals = ReferralService(session, settings, clock=clock)
+        # Inviters credited by attempts finished through this service; the bot notifies them.
+        self.credited_inviters: list[User] = []
 
     def now(self) -> datetime:
         return self._clock()
@@ -293,9 +297,12 @@ class QuizService:
         attempt.section_scores = scores
         attempt.passed = quiz_result.passed
         attempt.finished_at = finished_at or self._clock()
+        user = await self._session.get_one(User, attempt.user_id)
         if not attempt.is_dev:
-            user = await self._session.get_one(User, attempt.user_id)
             await self._events.add("quiz_finished", user_id=user.id, source=user.source)
+        inviter = await self._referrals.credit_invite(user, attempt)
+        if inviter is not None:
+            self.credited_inviters.append(inviter)
         await self._session.commit()
 
     async def _count_answers(self, attempt: Attempt, *, unanswered_only: bool = False) -> int:

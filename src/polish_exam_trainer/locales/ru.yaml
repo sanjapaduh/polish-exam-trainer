@@ -82,3 +82,32 @@ delete_no_button: "Отмена"
 deleted: "Ваши данные удалены. Если захотите вернуться, нажмите /start."
 delete_cancelled: "Удаление отменено."
 nothing_to_delete: "У нас нет ваших данных."
+card_title: "Тест: экзамен на гражданство Польши"
+card_verdict_passed: "Проходной балл набран!"
+card_verdict_failed: "Проходной балл пока не набран"
+card_threshold: "нужно {threshold}"
+card_disclaimer: "Неофициальный тест. Закон пока проект, настоящие вопросы не опубликованы."
+card_call_to_action: "Проверь себя: @{bot}"
+
+share_button: "📤 Отправить другу"
+review_button: "🔎 Подробный разбор"
+share_caption: "Мой результат в неофициальном тесте «Сдал бы ты экзамен на гражданство Польши?». Проверь себя: {link}"
+share_inline_title: "Мой результат теста"
+share_no_card: "Сначала пройдите тест"
+
+review_locked: |-
+  🔒 Подробный разбор с правильными ответами, объяснениями и источниками откроется, когда приглашённый вами друг пройдёт тест.
+
+  Ваша ссылка для друзей:
+  {link}
+review_none: "Сначала завершите тест."
+review_title: "<b>Подробный разбор</b> · ошибок: {count}"
+review_no_mistakes: "Ошибок нет — отличный результат!"
+review_item: |-
+  <b>{position}. {question}</b>
+  Ваш ответ: {selected}
+  Верный ответ: <b>{correct}</b>
+  {explanation}
+  <a href="{source}">Источник</a>
+
+referral_credited: "🎉 Ваш друг прошёл тест — подробный разбор открыт! Нажмите /review."

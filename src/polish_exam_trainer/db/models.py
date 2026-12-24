@@ -21,6 +21,8 @@ class User(Base):
     data_consent_declined_at: Mapped[datetime | None]
     reminders_consent_at: Mapped[datetime | None]
     exam_date: Mapped[date | None]
+    # Set once, when this invited user first finishes the quiz and the inviter gets credit.
+    invite_credited_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
@@ -82,6 +84,8 @@ class Attempt(Base):
     # {"history_geo_society": 21, ...}; filled when the attempt is finished
     section_scores: Mapped[dict[str, int] | None] = mapped_column(JSON)
     passed: Mapped[bool | None]
+    # Telegram file_id of the result card, reused when the user shares it.
+    card_file_id: Mapped[str | None] = mapped_column(String(255))
 
 
 class Answer(Base):
