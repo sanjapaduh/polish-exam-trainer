@@ -26,3 +26,6 @@ Thumbs.db
 
 # Full question base lives outside git (QUESTIONS_DIR)
 /questions/
+
+# Database backups (server only)
+/backups/

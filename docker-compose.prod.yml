@@ -1,0 +1,83 @@
+# Production on the server: docker compose -f docker-compose.prod.yml up -d --build
+# Settings come from the server's .env (production bot token, strong POSTGRES_PASSWORD).
+# Step-by-step guide: docs/deploy.md
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  bot:
+    build: .
+    env_file: .env
+    environment:
+      ENVIRONMENT: production
+      TELEGRAM_TEST_ENVIRONMENT: "false"
+      DATABASE_URL: postgresql+asyncpg://bot:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/bot
+      REDIS_URL: redis://redis:6379/0
+      QUESTIONS_DIR: /app/questions
+    volumes:
+      - ./questions:/app/questions:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: always
+    logging: *logging
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: bot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: bot
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bot -d bot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: always
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: always
+    logging: *logging
+
+  # Daily pg_dump at BACKUP_HOUR (UTC), each copy checked by a test restore, kept 14 days.
+  backup:
+    image: postgres:17-alpine
+    env_file: .env
+    environment:
+      PGHOST: postgres
+      PGUSER: bot
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      PGDATABASE: bot
+      BACKUP_DIR: /backups
+      BACKUP_KEEP_DAYS: "14"
+      BACKUP_HOUR: "3"
+    volumes:
+      - ./scripts:/scripts:ro
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "/scripts/backup-loop.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: always
+    logging: *logging
+
+volumes:
+  pgdata:
+  redisdata:
