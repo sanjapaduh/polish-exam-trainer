@@ -23,7 +23,11 @@ docker compose up --build
 This starts PostgreSQL, Redis and the bot. On start the bot applies database migrations and loads
 questions into the database. Open your bot in Telegram and send `/start`.
 
-Commands: `/start`, `/quiz`, `/review`, `/delete_me`, and `/dev_quiz` in development mode.
+Commands: `/start`, `/quiz`, `/review`, `/delete_me`. In development mode also `/dev_quiz` and
+`/dev_card [0-35]` (a sample result card with the share button, to test sharing without questions).
+
+Admins (`ADMIN_IDS`) get a message at start and once a day if a reviewed question expires within
+14 days or a section has fewer than 2 spare reviewed questions.
 
 ### One-time setup in @BotFather
 
@@ -37,8 +41,9 @@ The "Send to a friend" button shares the result card through inline mode. Enable
 
 - After a full quiz the bot sends a 1080x1350 PNG card (no personal data) with the user's
   referral link `t.me/<bot>?start=ref_<code>` in the caption.
-- When an invited friend finishes the quiz for the first time, the inviter gets a message and the
-  detailed review (correct answers, explanations, sources) opens: `/review`.
+- Everyone sees the first 3 mistakes with the correct answer, explanation and source. When an
+  invited friend finishes the quiz for the first time, the inviter gets a message and the rest opens:
+  `/review`.
 - The card uses DejaVu Sans (`src/polish_exam_trainer/assets/fonts`, free license, Cyrillic).
 
 ## Questions
