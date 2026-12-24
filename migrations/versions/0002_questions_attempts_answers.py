@@ -64,7 +64,10 @@ def upgrade() -> None:
         sa.Column("is_correct", sa.Boolean(), nullable=True),
         sa.Column("answered_at", sa.DateTime(timezone=True), nullable=True),
         sa.ForeignKeyConstraint(
-            ["attempt_id"], ["attempts.id"], name="fk_answers_attempt_id_attempts", ondelete="CASCADE"
+            ["attempt_id"],
+            ["attempts.id"],
+            name="fk_answers_attempt_id_attempts",
+            ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(
             ["question_id"], ["questions.id"], name="fk_answers_question_id_questions"

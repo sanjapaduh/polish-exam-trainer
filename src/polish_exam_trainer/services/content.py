@@ -23,7 +23,14 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+    model_validator,
+)
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -54,7 +61,7 @@ class QuestionData(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     code: Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{1,63}$")]
-    exam: Literal["citizenship"] = EXAM_CITIZENSHIP
+    exam: Literal["citizenship"] = "citizenship"
     section: Literal["history_geo_society", "current_events", "values"]
     status: Literal["draft", "reviewed", "archived"] = "draft"
     source_url: Annotated[str, StringConstraints(pattern=r"^https?://\S+$")]
