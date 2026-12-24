@@ -21,6 +21,10 @@ class QuizCallback(CallbackData, prefix="quiz"):
     action: str  # "intro" rules, "start" start or continue, "review" detailed review
 
 
+class OfferCallback(CallbackData, prefix="offer"):
+    """Open the B1 trainer offer (paywall)."""
+
+
 class AnswerCallback(CallbackData, prefix="ans"):
     answer_id: int
     option: int
@@ -56,6 +60,8 @@ def menu_keyboard(translator: Translator, language: str | None) -> InlineKeyboar
     builder.button(
         text=translator.t(language, "menu_quiz_button"), callback_data=QuizCallback(action="intro")
     )
+    builder.button(text=translator.t(language, "menu_buy_button"), callback_data=OfferCallback())
+    builder.adjust(1)
     return builder.as_markup()
 
 

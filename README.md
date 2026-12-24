@@ -9,7 +9,7 @@ needed for EU long-term residence and citizenship.
 
 Interface languages: Russian and Ukrainian. B1 tasks are always in Polish.
 
-> Status: early development (stage 3 of 7, result card and referrals). The bot is not public yet.
+> Status: early development (stage 4 of 7, Telegram Stars payments; selling is switched off). The bot is not public yet.
 
 ## Quick start
 
@@ -36,6 +36,18 @@ The "Send to a friend" button shares the result card through inline mode. Enable
 1. `/setinline`: choose the bot, enter a placeholder such as `result`.
 2. `/setinlinefeedback`: choose the bot, set `100%`. Telegram then reports each sent card,
    which is counted as the `result_shared` event.
+
+## Payments (Telegram Stars)
+
+- `/buy` shows the offer, `/terms` the purchase terms (accepted before paying), `/paysupport` help and
+  refunds, `/transfer` one free move to the next exam session. Admins: `/refund <charge_id>`, `/purchases`.
+- Invoices use currency `XTR` with an empty provider token; access opens only after
+  `successful_payment`; the same payment twice creates one purchase.
+- Everything is off by default: `PRESALE_ENABLED`, `SALES_ENABLED` (needs `TRAINER_ENABLED`).
+- Presale: start `PRESALE_START_DATE`, at most `PRESALE_LIMIT` buyers, refunds on request until 14 days
+  after the start, and an automatic refund to everyone if the trainer is not on by the start date.
+- Exam sessions live in `EXAM_SCHEDULE` with their source and check date; access lasts until 23:59
+  (Warsaw) of the last exam day.
 
 ## Sharing and referrals
 

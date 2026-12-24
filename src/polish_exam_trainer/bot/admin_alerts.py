@@ -1,17 +1,22 @@
-"""Messages to ADMIN_IDS about the question pool: at start and then once a day."""
+"""Daily tasks at start and then once a day: alerts to ADMIN_IDS, automatic presale refunds."""
 
 import asyncio
 import logging
+from collections.abc import Callable
+from datetime import datetime
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from polish_exam_trainer.bot.handlers.payments import fmt_date, telegram_refunder
 from polish_exam_trainer.config import Settings
 from polish_exam_trainer.db.base import utcnow
 from polish_exam_trainer.domain.content_health import ContentWarning
+from polish_exam_trainer.domain.payment_rules import schedule_is_stale, warsaw_today
 from polish_exam_trainer.locales.i18n import Translator
 from polish_exam_trainer.services.content_health import ContentHealthService
+from polish_exam_trainer.services.payments import PaymentService
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +76,36 @@ async def check_content_once(
     logger.info("Content check: %d warnings", len(warnings))
 
 
+async def run_daily_payment_tasks(
+    bot: Bot,
+    session_factory: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    translator: Translator,
+    *,
+    clock: Callable[[], datetime] = utcnow,
+) -> None:
+    """Remind admins about stale exam dates; refund presale if the trainer missed its start."""
+    language = settings.default_admin_language
+    now = clock()
+    schedule = settings.exam_schedule
+    if schedule_is_stale(schedule, warsaw_today(now), settings.schedule_max_age_days):
+        text = translator.t(
+            language,
+            "admin_schedule_stale",
+            date=fmt_date(schedule.verified_at),
+            url=schedule.source_url,
+        )
+        await send_admin_alert(bot, settings.admin_ids, text)
+
+    async with session_factory() as session:
+        payments = PaymentService(session, settings, clock=clock)
+        refunded = await payments.auto_refund_presale(telegram_refunder(bot))
+    if refunded:
+        text = translator.t(language, "admin_auto_refund", count=refunded)
+        await send_admin_alert(bot, settings.admin_ids, text)
+        logger.info("Automatic presale refunds: %d", refunded)
+
+
 async def content_alerts_loop(
     bot: Bot,
     session_factory: async_sessionmaker[AsyncSession],
@@ -83,4 +118,8 @@ async def content_alerts_loop(
             await check_content_once(bot, session_factory, settings, translator)
         except Exception:
             logger.exception("Content check failed")
+        try:
+            await run_daily_payment_tasks(bot, session_factory, settings, translator)
+        except Exception:
+            logger.exception("Daily payment tasks failed")
         await asyncio.sleep(CHECK_INTERVAL_SECONDS)

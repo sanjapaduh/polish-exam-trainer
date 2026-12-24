@@ -60,6 +60,8 @@ class Settings(BaseSettings):
     exam_schedule: ExamSchedule = B1_SESSIONS_2027
     # Remind admins to re-check the dates when they are older than this.
     schedule_max_age_days: PositiveInt = 30
+    # Where buyers get help, shown in /paysupport, e.g. @your_support_account.
+    support_contact: str | None = None
     # Bump when /terms changes; acceptance is stored with this version.
     terms_version: str = "2026-12-24"
 
