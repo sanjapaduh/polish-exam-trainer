@@ -64,3 +64,13 @@ class ReviewService:
                 )
             )
         return DetailedReview(attempt_id=attempt.id, items=items)
+
+
+def visible_items(
+    review: DetailedReview, *, unlocked: bool, free_items: int
+) -> tuple[list[ReviewItem], int]:
+    """Items the user may see now, and how many stay hidden until a friend finishes the quiz."""
+    if unlocked:
+        return review.items, 0
+    shown = review.items[:free_items]
+    return shown, len(review.items) - len(shown)

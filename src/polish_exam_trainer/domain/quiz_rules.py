@@ -102,3 +102,18 @@ def score_quiz(rules: QuizRules, correct_by_section: Mapping[str, int]) -> QuizR
             )
         )
     return QuizResult(sections=tuple(results))
+
+
+def sample_scores(rules: QuizRules, total: int) -> dict[str, int]:
+    """Split a total score across sections in proportion to their size (largest remainder).
+
+    Used for sample result cards in development, e.g. 24 of 35 -> 17/4/3.
+    """
+    if not 0 <= total <= rules.total_questions:
+        raise ValueError(f"total must be 0..{rules.total_questions}, got {total}")
+    exact = [total * rule.questions / rules.total_questions for rule in rules.sections]
+    scores = [int(share) for share in exact]
+    by_remainder = sorted(range(len(exact)), key=lambda i: exact[i] - scores[i], reverse=True)
+    for i in by_remainder[: total - sum(scores)]:
+        scores[i] += 1
+    return {rule.section: score for rule, score in zip(rules.sections, scores, strict=True)}

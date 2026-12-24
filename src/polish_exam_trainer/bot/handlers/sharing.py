@@ -32,7 +32,7 @@ from polish_exam_trainer.locales.i18n import Translator
 from polish_exam_trainer.services.access import AccessService
 from polish_exam_trainer.services.quiz import AttemptResult, QuizService
 from polish_exam_trainer.services.result_card import card_texts, render_result_card
-from polish_exam_trainer.services.review import ReviewService
+from polish_exam_trainer.services.review import ReviewService, visible_items
 from polish_exam_trainer.services.sharing import SharingService
 
 logger = logging.getLogger(__name__)
@@ -90,12 +90,30 @@ async def notify_credited_inviters(bot: Bot, service: QuizService, translator: T
 # --- inline mode: "send to a friend" -----------------------------------------------
 
 
+# Cards made by /dev_card (development only). Kept in memory: they are not real results.
+_dev_cards: dict[int, str] = {}
+DEV_RESULT_ID = "dev_card"
+
+
+def remember_dev_card(telegram_id: int, file_id: str) -> None:
+    _dev_cards[telegram_id] = file_id
+
+
 async def handle_inline_query(
-    inline_query: InlineQuery, bot: Bot, session: AsyncSession, translator: Translator
+    inline_query: InlineQuery,
+    bot: Bot,
+    session: AsyncSession,
+    settings: Settings,
+    translator: Translator,
 ) -> None:
     user = await registered_user(session, inline_query.from_user.id)
-    card = await SharingService(session).latest_card(user) if user is not None else None
     language = pick_language(user, inline_query.from_user)
+    result_id, card = "result", None
+    if user is not None and settings.environment == "development":
+        card = _dev_cards.get(user.telegram_id)
+        result_id = DEV_RESULT_ID
+    if user is not None and card is None:
+        result_id, card = "result", await SharingService(session).latest_card(user)
 
     if user is None or card is None:
         button = InlineQueryResultsButton(
@@ -105,7 +123,7 @@ async def handle_inline_query(
         return
 
     result = InlineQueryResultCachedPhoto(
-        id="result",
+        id=result_id,
         photo_file_id=card,
         title=translator.t(language, "share_inline_title"),
         caption=await share_caption(bot, user, translator),
@@ -114,6 +132,8 @@ async def handle_inline_query(
 
 
 async def handle_chosen_inline_result(chosen: ChosenInlineResult, session: AsyncSession) -> None:
+    if chosen.result_id == DEV_RESULT_ID:
+        return  # test cards from /dev_card are not analytics
     user = await registered_user(session, chosen.from_user.id)
     if user is not None:
         await SharingService(session).record_share(user)
@@ -130,22 +150,25 @@ async def send_review(
     settings: Settings,
     translator: Translator,
 ) -> None:
+    """Mistakes of the latest finished attempt: the first few for everyone, all after a referral."""
     language = pick_language(user, None)
-    if not await AccessService(session, settings).has_detailed_review(user):
-        link = referral_link(await bot_username(bot), user.referral_code)
-        await message.answer(
-            translator.t(language, "review_locked", link=link),
-            reply_markup=share_keyboard(translator, language),
-            link_preview_options=NO_PREVIEW,
-        )
-        return
-
     review = await ReviewService(session).latest_review(user, language)
     if review is None:
         await message.answer(translator.t(language, "review_none"))
         return
-    for text in render_review(translator, language, review):
+
+    unlocked = await AccessService(session, settings).has_detailed_review(user)
+    shown, hidden = visible_items(review, unlocked=unlocked, free_items=settings.free_review_items)
+    for text in render_review(translator, language, len(review.items), shown):
         await message.answer(text, link_preview_options=NO_PREVIEW)
+
+    if hidden:
+        link = referral_link(await bot_username(bot), user.referral_code)
+        await message.answer(
+            translator.t(language, "review_locked", count=hidden, link=link),
+            reply_markup=share_keyboard(translator, language),
+            link_preview_options=NO_PREVIEW,
+        )
 
 
 async def handle_review_command(

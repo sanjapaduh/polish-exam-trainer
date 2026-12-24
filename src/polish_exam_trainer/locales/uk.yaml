@@ -63,10 +63,7 @@ quiz_time_is_up: "⏰ Час вийшов. Питання без відпові�
 quiz_result_passed: "✅ <b>Ви б склали!</b>"
 quiz_result_failed: "❌ <b>Поки що не склали б.</b>"
 quiz_result_section: "{mark} {title}: {correct}/{total} (потрібно {threshold})"
-quiz_result_mistakes_title: "<b>Помилки:</b>"
-quiz_result_mistake: "{position}. {question}\n    Ваша відповідь: {answer}"
 quiz_result_no_answer: "немає відповіді"
-quiz_result_more_mistakes: "…і ще {count}"
 
 draft_label: "🛠 <b>ЧЕРНЕТКА</b> · режим розробки, питання не перевірені"
 
@@ -82,7 +79,7 @@ delete_no_button: "Скасувати"
 deleted: "Ваші дані видалено. Якщо захочете повернутися, натисніть /start."
 delete_cancelled: "Видалення скасовано."
 nothing_to_delete: "У нас немає ваших даних."
-card_title: "Тест: іспит на громадянство Польщі"
+card_title: "Складеш іспит на громадянство Польщі?"
 card_verdict_passed: "Прохідний бал набрано!"
 card_verdict_failed: "Прохідний бал поки не набрано"
 card_threshold: "потрібно {threshold}"
@@ -95,11 +92,6 @@ share_caption: "Мій результат у неофіційному тесті
 share_inline_title: "Мій результат тесту"
 share_no_card: "Спочатку пройдіть тест"
 
-review_locked: |-
-  🔒 Детальний розбір із правильними відповідями, поясненнями та джерелами відкриється, коли запрошений вами друг пройде тест.
-
-  Ваше посилання для друзів:
-  {link}
 review_none: "Спочатку завершіть тест."
 review_title: "<b>Детальний розбір</b> · помилок: {count}"
 review_no_mistakes: "Помилок немає — чудовий результат!"
@@ -111,3 +103,13 @@ review_item: |-
   <a href="{source}">Джерело</a>
 
 referral_credited: "🎉 Ваш друг пройшов тест — детальний розбір відкрито! Натисніть /review."
+admin_content_alert_title: "⚠️ <b>Перевірте базу питань</b>"
+admin_question_expiring: "• {code} ({section}) спливає {date}: перевірте й оновіть дату."
+admin_low_spare: "• {section}: придатних перевірених питань {available}, на спробу потрібно {needed}. Додайте запасні."
+quiz_result_mistakes_count: "Помилок: {count}. Розбір нижче."
+review_locked: |-
+  🔒 Ще {count} помилок із розбором відкриються, коли запрошений вами друг пройде тест.
+
+  Ваше посилання для друзів:
+  {link}
+dev_card_usage: "Використання: /dev_card [бали від 0 до 35], наприклад /dev_card 24"

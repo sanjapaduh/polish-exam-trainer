@@ -8,10 +8,12 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from polish_exam_trainer.bot.admin_alerts import content_alerts_loop
 from polish_exam_trainer.bot.app import build_dispatcher
 from polish_exam_trainer.bot.storage import create_fsm_storage
 from polish_exam_trainer.config import SAMPLE_CONTENT_DIR, Settings
 from polish_exam_trainer.db.session import create_engine, create_session_factory
+from polish_exam_trainer.locales.i18n import Translator
 from polish_exam_trainer.services.content import load_questions, sync_questions
 
 logger = logging.getLogger(__name__)
@@ -54,7 +56,13 @@ async def run() -> None:
     try:
         await sync_content(settings, session_factory)
         dispatcher = build_dispatcher(settings, storage, session_factory)
-        await dispatcher.start_polling(bot)
+        alerts = asyncio.create_task(
+            content_alerts_loop(bot, session_factory, settings, Translator())
+        )
+        try:
+            await dispatcher.start_polling(bot)
+        finally:
+            alerts.cancel()
     finally:
         await bot.session.close()
         await storage.close()

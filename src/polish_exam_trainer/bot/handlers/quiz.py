@@ -9,7 +9,11 @@ from aiogram.filters import Command
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from polish_exam_trainer.bot.handlers.sharing import notify_credited_inviters, send_result_card
+from polish_exam_trainer.bot.handlers.sharing import (
+    notify_credited_inviters,
+    send_result_card,
+    send_review,
+)
 from polish_exam_trainer.bot.helpers import pick_language, registered_user
 from polish_exam_trainer.bot.keyboards import (
     AnswerCallback,
@@ -81,6 +85,7 @@ async def show_next(
 
     if result is not None:
         await send_result_card(message, bot, session, attempt, result, user, translator)
+        await send_review(message, user, bot, session, service.settings, translator)
     await notify_credited_inviters(bot, service, translator)
 
 

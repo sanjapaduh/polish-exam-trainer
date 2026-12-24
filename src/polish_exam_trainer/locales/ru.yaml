@@ -63,10 +63,7 @@ quiz_time_is_up: "⏰ Время вышло. Вопросы без ответа 
 quiz_result_passed: "✅ <b>Вы бы сдали!</b>"
 quiz_result_failed: "❌ <b>Пока не сдали бы.</b>"
 quiz_result_section: "{mark} {title}: {correct}/{total} (нужно {threshold})"
-quiz_result_mistakes_title: "<b>Ошибки:</b>"
-quiz_result_mistake: "{position}. {question}\n    Ваш ответ: {answer}"
 quiz_result_no_answer: "нет ответа"
-quiz_result_more_mistakes: "…и ещё {count}"
 
 draft_label: "🛠 <b>ЧЕРНОВИК</b> · режим разработки, вопросы не проверены"
 
@@ -82,7 +79,7 @@ delete_no_button: "Отмена"
 deleted: "Ваши данные удалены. Если захотите вернуться, нажмите /start."
 delete_cancelled: "Удаление отменено."
 nothing_to_delete: "У нас нет ваших данных."
-card_title: "Тест: экзамен на гражданство Польши"
+card_title: "Сдашь экзамен на гражданство Польши?"
 card_verdict_passed: "Проходной балл набран!"
 card_verdict_failed: "Проходной балл пока не набран"
 card_threshold: "нужно {threshold}"
@@ -95,11 +92,6 @@ share_caption: "Мой результат в неофициальном тест
 share_inline_title: "Мой результат теста"
 share_no_card: "Сначала пройдите тест"
 
-review_locked: |-
-  🔒 Подробный разбор с правильными ответами, объяснениями и источниками откроется, когда приглашённый вами друг пройдёт тест.
-
-  Ваша ссылка для друзей:
-  {link}
 review_none: "Сначала завершите тест."
 review_title: "<b>Подробный разбор</b> · ошибок: {count}"
 review_no_mistakes: "Ошибок нет — отличный результат!"
@@ -111,3 +103,13 @@ review_item: |-
   <a href="{source}">Источник</a>
 
 referral_credited: "🎉 Ваш друг прошёл тест — подробный разбор открыт! Нажмите /review."
+admin_content_alert_title: "⚠️ <b>Проверьте базу вопросов</b>"
+admin_question_expiring: "• {code} ({section}) истекает {date}: проверьте и обновите дату."
+admin_low_spare: "• {section}: годных проверенных вопросов {available}, на попытку нужно {needed}. Добавьте запасные."
+quiz_result_mistakes_count: "Ошибок: {count}. Разбор ниже."
+review_locked: |-
+  🔒 Ещё {count} ошибок с разбором откроются, когда приглашённый вами друг пройдёт тест.
+
+  Ваша ссылка для друзей:
+  {link}
+dev_card_usage: "Использование: /dev_card [баллы от 0 до 35], например /dev_card 24"

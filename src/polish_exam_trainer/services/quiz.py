@@ -101,6 +101,10 @@ class QuizService:
         # Inviters credited by attempts finished through this service; the bot notifies them.
         self.credited_inviters: list[User] = []
 
+    @property
+    def settings(self) -> Settings:
+        return self._settings
+
     def now(self) -> datetime:
         return self._clock()
 
@@ -299,7 +303,10 @@ class QuizService:
         attempt.finished_at = finished_at or self._clock()
         user = await self._session.get_one(User, attempt.user_id)
         if not attempt.is_dev:
-            await self._events.add("quiz_finished", user_id=user.id, source=user.source)
+            # Every question answered: finished. Closed by the timer with gaps: expired.
+            unanswered = await self._count_answers(attempt, unanswered_only=True)
+            event = "quiz_expired" if unanswered else "quiz_finished"
+            await self._events.add(event, user_id=user.id, source=user.source)
         inviter = await self._referrals.credit_invite(user, attempt)
         if inviter is not None:
             self.credited_inviters.append(inviter)
