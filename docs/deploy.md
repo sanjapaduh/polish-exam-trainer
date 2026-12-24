@@ -1,24 +1,37 @@
-# Запуск на сервере: пошаговая инструкция
+# Запуск на Oracle Cloud Always Free: пошаговая инструкция
 
-Для новичка. Все команды можно копировать. Где написано `<...>`, подставьте своё значение.
-Сервер: любой VPS в ЕС с Ubuntu 24.04, 2 vCPU и от 2 ГБ памяти (лучше 4 ГБ). Варианты и
-цены: [servers.md](servers.md).
+Для новичка. Команды можно копировать. Где написано `<...>`, подставьте своё значение.
 
-## 0. Что понадобится
+Сервер: **VM.Standard.A1.Flex** (ARM64, Ampere), **1 OCPU и 3 ГБ памяти**, Ubuntu 24.04,
+регион **Germany Central (Frankfurt)**. Перед предпродажей переезжаем на OVHcloud VPS-1:
+[migrate.md](migrate.md).
 
-- Компьютер с Windows и PowerShell (команды ниже для него), аккаунт на GitHub с доступом
-  к приватному репозиторию.
-- Телефон с Telegram.
-- Около часа.
+> **Бесплатный сервер могут забрать в любой момент.** Поэтому копии базы каждый день
+> уходят на ваш компьютер (шаг 13). Без этого предпродажу включить нельзя: бот не запустится.
+
+## 0. Лимиты Always Free и почему сервер могут остановить
+
+По [документации Oracle](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
+и [странице Free Tier](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm):
+
+- Ampere A1: **не больше 2 OCPU и 12 ГБ памяти суммарно** на все A1-машины аккаунта. Наш сервер
+  (1 OCPU, 3 ГБ) в лимите. Если превысить лимит, Oracle отключает A1-машины и через 30 дней
+  удаляет их. Вторую A1-машину не создавайте, размер не увеличивайте.
+- **Простаивающие машины Oracle может забрать:** если за 7 дней 95-й перцентиль загрузки CPU
+  ниже 20 %, сети ниже 20 %, а для A1 ещё и памяти ниже 20 %. Маленький бот может так выглядеть.
+  **Искусственную нагрузку не создаём**: это против смысла правил. Вместо этого копии на
+  компьютере и инструкция по переезду.
+- Ресурсы Always Free доступны только в домашнем регионе, который выбирается при регистрации.
+  Выберите **Germany Central (Frankfurt)**.
+- Аккаунт не переводите на Pay As You Go, если не решили платить.
 
 ## 1. Отдельный бот для production
 
-Production-бот всегда **отдельный**, со своим токеном. Токен тестового бота на сервер не кладём.
+Production-бот **отдельный**, со своим токеном. Токен тестового бота на сервер не кладём.
 
-1. В Telegram откройте @BotFather → `/newbot`, задайте имя и username. Сохраните токен.
-2. `/setinline` → выберите бота → введите `result` (для кнопки «Отправить другу»).
-3. `/setinlinefeedback` → выберите бота → `100%` (для учёта «поделился»).
-4. `/setcommands` → выберите бота → вставьте:
+1. В Telegram: @BotFather → `/newbot`. Сохраните токен.
+2. `/setinline` → бот → `result`; `/setinlinefeedback` → бот → `100%`.
+3. `/setcommands` → бот → вставьте:
    ```
    start - начать
    quiz - тест о Польше
@@ -29,84 +42,112 @@ Production-бот всегда **отдельный**, со своим токе�
    unsubscribe - не сообщать о старте
    delete_me - удалить мои данные
    ```
-5. Узнайте свой Telegram ID: напишите @userinfobot. Он понадобится для `ADMIN_IDS`.
+4. Свой Telegram ID узнайте у @userinfobot (для `ADMIN_IDS`).
 
 ## 2. Ключ SSH на вашем компьютере
 
-Ключ позволяет входить на сервер без пароля. В PowerShell:
+В PowerShell:
 
 ```powershell
 ssh-keygen -t ed25519 -C "polish-exam-trainer"
-# Enter три раза: путь по умолчанию, пароль к ключу можно задать или оставить пустым
+# Enter на все вопросы (путь по умолчанию)
 Get-Content $HOME\.ssh\id_ed25519.pub
 ```
 
-Последняя команда покажет **публичный** ключ (строка `ssh-ed25519 ...`). Его можно
-давать провайдеру. Файл `id_ed25519` без `.pub` никому не отправляйте.
+Последняя строка `ssh-ed25519 ...` это **публичный** ключ, его можно вставлять в Oracle.
+Файл `id_ed25519` без `.pub` никому не давайте.
 
-## 3. Сервер
+## 3. Создание сервера
 
-1. У выбранного провайдера создайте сервер: регион в ЕС, образ **Ubuntu 24.04**,
-   в поле SSH key вставьте публичный ключ из шага 2.
-2. Запишите IP-адрес сервера.
-3. Войдите:
-   ```powershell
-   ssh root@<IP>
-   ```
-   На вопрос `Are you sure you want to continue connecting` ответьте `yes`.
+1. Зарегистрируйтесь на cloud.oracle.com, домашний регион **Germany Central (Frankfurt)**.
+2. Меню ☰ → **Compute** → **Instances** → **Create instance**.
+3. **Name:** `polish-exam-bot`.
+4. **Image and shape** → **Edit**:
+   - Image: **Change image** → **Ubuntu** → **Canonical Ubuntu 24.04** (сборка для aarch64
+     подставится сама, когда выберете A1).
+   - Shape: **Change shape** → **Ampere** → **VM.Standard.A1.Flex** → **1 OCPU, 3 GB memory**.
+     Должна быть отметка **Always Free-eligible**.
+5. **Networking:** создать новую VCN и публичную подсеть, **Assign a public IPv4 address**: да.
+6. **Add SSH keys** → **Paste public keys** → вставьте ключ из шага 2.
+7. **Boot volume:** размер по умолчанию (около 47 ГБ, в пределах бесплатного).
+8. **Create**. Через минуту-две статус **Running**, на странице машины **Public IP address**.
 
-## 4. Первая настройка сервера
+### Если «Out of host capacity»
 
-Все команды дальше выполняются **на сервере**.
+Это значит, что в Франкфурте сейчас нет свободных ARM-машин. Oracle
+[советует](https://docs.oracle.com/en-us/iaas/Content/Compute/known-issues.htm):
+«Capacity usually becomes available soon». Что делать:
 
-```bash
-# Обновления системы
-apt update && apt upgrade -y
-apt install -y ufw unattended-upgrades git
+- в разделе **Placement** выбрать другой **Availability domain** (AD-1, AD-2, AD-3);
+- не указывать **Fault domain**;
+- подождать несколько минут или попробовать в другое время суток (рано утром часто свободнее).
 
-# Автоматические обновления безопасности
-dpkg-reconfigure -plow unattended-upgrades   # ответьте Yes
+Скрипты, которые автоматически долбят создание машину за машиной, не используйте.
 
-# Пользователь для бота (не работаем под root)
-adduser --disabled-password --gecos "" deploy
-mkdir -p /home/deploy/.ssh
-cp /root/.ssh/authorized_keys /home/deploy/.ssh/
-chown -R deploy:deploy /home/deploy/.ssh
-chmod 700 /home/deploy/.ssh && chmod 600 /home/deploy/.ssh/authorized_keys
+## 4. Вход и обновления безопасности
 
-# Межсетевой экран: снаружи открыт только SSH. Боту входящие порты не нужны (long polling).
-ufw allow OpenSSH
-ufw --force enable
-
-# Вход по паролю выключаем, по ключу оставляем
-sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
-systemctl restart ssh
+```powershell
+ssh ubuntu@<IP>
 ```
 
-Проверьте в **новом** окне PowerShell, что вход работает: `ssh deploy@<IP>`. Старое окно не
-закрывайте, пока не убедитесь.
-
-## 5. Docker
-
-Под root на сервере (официальный установочный скрипт Docker):
+На вопрос `Are you sure you want to continue connecting` ответьте `yes`. Дальше команды на сервере:
 
 ```bash
-curl -fsSL https://get.docker.com | sh
-usermod -aG docker deploy
+sudo apt update && sudo apt full-upgrade -y
+sudo apt install -y git unattended-upgrades
+sudo reboot        # подождите минуту и войдите снова: ssh ubuntu@<IP>
 ```
 
-Дальше работаем под `deploy`: `ssh deploy@<IP>`. Проверка: `docker run --rm hello-world`.
+Автоматические обновления безопасности с перезагрузкой ночью, если она нужна:
 
-## 6. Код из приватного репозитория
+```bash
+sudo dpkg-reconfigure -plow unattended-upgrades          # ответьте Yes
+sudo tee /etc/apt/apt.conf.d/52polish-exam-reboot <<'EOF'
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "04:30";
+EOF
+```
 
-Серверу нужен свой ключ только для чтения репозитория (deploy key):
+После перезагрузки контейнеры поднимаются сами (`restart: always`), а вам приходит
+«✅ Бот запущен».
+
+## 5. Наружу открыт только SSH
+
+- В Oracle входящий трафик режет **security list** сети. По умолчанию он пропускает только
+  TCP 22 (SSH) ([документация](https://docs.oracle.com/en-us/iaas/Content/Network/Concepts/securitylists.htm)).
+  **Ничего туда не добавляйте.**
+- Бот работает через long polling и сам ходит в Telegram. Входящие порты ему не нужны.
+- `docker-compose.prod.yml` не публикует порты Postgres и Redis: они доступны только внутри
+  сети контейнеров.
+- В образах Ubuntu от Oracle есть свои правила iptables. Не меняйте их и не ставьте `ufw`.
+
+Проверка после запуска (шаг 12): снаружи слушать должен только SSH:
+
+```bash
+sudo ss -tlnp | grep -v 127.0.0
+```
+
+В выводе только `:22`.
+
+## 6. Docker
+
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker ubuntu
+exit
+```
+
+Войдите снова (`ssh ubuntu@<IP>`) и проверьте: `docker run --rm hello-world`.
+Образы бота собираются под ARM64. Это проверяет CI, задание `docker-arm64`.
+
+## 7. Код из приватного репозитория
 
 ```bash
 ssh-keygen -t ed25519 -f ~/.ssh/github_deploy -N ""
 cat ~/.ssh/github_deploy.pub
 ```
 
-На GitHub: репозиторий → Settings → Deploy keys → Add deploy key → вставьте ключ,
+GitHub → репозиторий → **Settings → Deploy keys → Add deploy key** → вставьте ключ,
 **Allow write access не отмечайте**.
 
 ```bash
@@ -116,24 +157,45 @@ Host github.com
 EOF
 git clone git@github.com:sanjapaduh/polish-exam-trainer.git
 cd polish-exam-trainer
+mkdir -p backups questions   # до первого запуска, чтобы папки принадлежали вам
 ```
 
-## 7. Настройки `.env`
+## 8. Ключ шифрования копий (на вашем компьютере)
+
+Копии шифруются на сервере **открытым** ключом. Расшифровать их можно только **закрытым**
+ключом, который есть лишь у вас. В PowerShell:
+
+```powershell
+winget install FiloSottile.age
+# откройте новое окно PowerShell, чтобы команда age нашлась
+mkdir $HOME\.age
+age-keygen -o $HOME\.age\polish-exam-backup.txt
+Get-Content $HOME\.age\polish-exam-backup.txt
+```
+
+Строка `# public key: age1...` это открытый ключ, он пойдёт на сервер.
+**Файл `polish-exam-backup.txt` сохраните ещё в одном месте** (флешка, менеджер паролей).
+Без него копии не расшифровать.
+
+## 9. Настройки `.env`
+
+На сервере:
 
 ```bash
 cp .env.example .env
 chmod 600 .env
-openssl rand -hex 24     # это будет пароль базы, скопируйте его
+openssl rand -hex 24      # пароль базы, скопируйте
 nano .env
 ```
 
-В `nano` выставьте (остальное можно оставить как есть):
+Выставьте:
 
 ```
 BOT_TOKEN=<токен production-бота из шага 1>
 ENVIRONMENT=production
 TELEGRAM_TEST_ENVIRONMENT=false
 POSTGRES_PASSWORD=<пароль из openssl>
+BACKUP_AGE_RECIPIENT=<age1... из шага 8>
 ADMIN_IDS=[<ваш Telegram ID>]
 PRIVACY_POLICY_URL=<ссылка на политику, когда юрист её проверит>
 SUPPORT_CONTACT=@<аккаунт поддержки>
@@ -142,42 +204,63 @@ SALES_ENABLED=false
 TRAINER_ENABLED=false
 ```
 
-Сохранить: Ctrl+O, Enter. Выйти: Ctrl+X.
+Сохранить: Ctrl+O, Enter; выйти: Ctrl+X.
+Бот **не запустится** без `ADMIN_IDS`, с паролем базы по умолчанию, а с `PRESALE_ENABLED=true`
+ещё и без копии на вашем компьютере за последние 3 дня.
 
-Бот **не запустится** в production, если `ADMIN_IDS` пустой или у базы пароль по умолчанию.
+## 10. Вопросы
 
-## 8. Вопросы
-
-Полная база вопросов не хранится в git. Скопируйте её **со своего компьютера** (PowerShell,
-из папки проекта):
+Полная база вопросов не хранится в git. С компьютера (PowerShell, папка проекта):
 
 ```powershell
-scp -r questions deploy@<IP>:~/polish-exam-trainer/
+scp -r questions/* ubuntu@<IP>:~/polish-exam-trainer/questions/
 ```
 
-## 9. Запуск
+## 11. Запуск
 
-На сервере в папке `polish-exam-trainer`:
+На сервере в `~/polish-exam-trainer`:
 
 ```bash
 docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml ps
-docker compose -f docker-compose.prod.yml logs -f bot     # выход: Ctrl+C
+docker compose -f docker-compose.prod.yml logs -f bot      # выход: Ctrl+C
 ```
 
-Что должно произойти:
+Первая сборка на 1 OCPU займёт несколько минут.
 
-- в логе бота `Questions: ... in files` и `Start polling`;
-- вам в Telegram придёт «✅ Бот запущен (production)»;
-- в логе `backup` строки `restore-check: OK` и `backup: done`:
-  ```bash
-  docker compose -f docker-compose.prod.yml logs backup
-  ls -lh backups/
-  ```
+## 12. Проверка
 
-Проверьте в Telegram: `/start`, тест, `/stats` (только вам как администратору).
+- В логе бота `Start polling`, вам пришло «✅ Бот запущен (production)».
+- `docker compose -f docker-compose.prod.yml logs backup`: `restore-check: OK`,
+  `backup: encrypted copy ...`, `backup: done`.
+- `ls -lh backups/` показывает пару `bot-<дата>.dump` и `bot-<дата>.dump.age`.
+- `sudo ss -tlnp | grep -v 127.0.0` показывает только `:22`.
+- В Telegram: `/start`, тест, `/stats` (вам как администратору).
+- Ресурсы: `free -h` и `docker stats --no-stream` (бот, Postgres и Redis вместе обычно
+  занимают несколько сотен МБ из 3 ГБ).
 
-## 10. Обновление бота
+## 13. Ежедневная копия на ваш компьютер
+
+В PowerShell, в папке проекта:
+
+```powershell
+.\scripts\windows\install-backup-task.ps1 -Server ubuntu@<IP> -AgeKey "$HOME\.age\polish-exam-backup.txt"
+Start-ScheduledTask -TaskName PolishExamTrainer-Backups
+Get-Content $HOME\PolishExamBackups\pull.log -Tail 5
+```
+
+Что делает задача (каждый день в 10:00 и при входе в Windows, если день был пропущен):
+
+1. скачивает новые `*.dump.age` в `%USERPROFILE%\PolishExamBackups`;
+2. проверяет, что каждая копия расшифровывается вашим ключом (расшифрованное не сохраняет);
+3. ставит на сервере отметку `backups/OFFSITE_PULLED_AT` со временем самой свежей скачанной копии;
+4. хранит копии 30 дней;
+5. если свежей копии нет 3 дня, показывает уведомление Windows. Бот в Telegram тоже напишет, что
+   отметка устарела.
+
+Проверка на сервере: `cat backups/OFFSITE_PULLED_AT`.
+
+## 14. Обновление бота
 
 ```bash
 cd ~/polish-exam-trainer
@@ -185,38 +268,26 @@ git pull
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-Миграции базы применяются сами при запуске.
-
-## 11. Резервные копии
-
-- Каждый день в 03:00 UTC (и сразу при запуске) контейнер `backup` делает копию в
-  `~/polish-exam-trainer/backups/` и **проверяет её восстановлением** во временную базу.
-  Хранятся 14 дней. Если копия или проверка не удалась, бот пишет первому администратору.
-- Копии лежат на том же сервере. Если сервер пропадёт, пропадут и они. Скопируйте
-  их к себе или в хранилище (варианты в [servers.md](servers.md)). С компьютера:
-  ```powershell
-  scp -r deploy@<IP>:~/polish-exam-trainer/backups ./server-backups
-  ```
-
-### Восстановление после аварии
+## 15. Восстановление на этом же сервере
 
 ```bash
 cd ~/polish-exam-trainer
-ls backups/                                   # выберите файл
+ls backups/
 docker compose -f docker-compose.prod.yml stop bot
 docker compose -f docker-compose.prod.yml run --rm --entrypoint sh backup \
   /scripts/restore.sh /backups/bot-<ДАТА>.dump
 docker compose -f docker-compose.prod.yml start bot
 ```
 
-Скрипт сначала проверяет файл копии и не тронет базу, если копия испорчена.
+Если сервер пропал: [migrate.md](migrate.md), раздел «Старого сервера нет».
 
-## 12. Если что-то не так
+## 16. Если что-то не так
 
 | Симптом | Что сделать |
 |---|---|
 | Бот не отвечает | `docker compose -f docker-compose.prod.yml logs --tail 100 bot` |
-| В логе `Refusing to start in production` | Исправьте `.env`, как написано в строке лога, и снова `up -d` |
-| `TelegramConflictError` | Этот токен запущен где-то ещё (например, на вашем компьютере). Остановите второй экземпляр |
-| Пришло «Бот запущен», хотя вы ничего не делали | Бот упал и поднялся сам. Смотрите логи около этого времени |
-| Мало места | `df -h`, `docker system prune` (удаляет старые образы, не данные) |
+| `Refusing to start in production` | Исправьте `.env`, как написано в строке лога, и `up -d` |
+| `TelegramConflictError` | Этот токен запущен где-то ещё. Остановите второй экземпляр |
+| Машина в статусе Stopped в консоли Oracle | Её остановил Oracle (простой). Нажмите **Start**; если не выходит, переезжайте |
+| Пришло «Бот запущен», хотя вы ничего не делали | Перезагрузка после обновлений (ночью) или падение. Смотрите логи |
+| Уведомление «No fresh database copy» на компьютере | `Get-Content $HOME\PolishExamBackups\pull.log -Tail 20`, проверьте, что сервер жив |
