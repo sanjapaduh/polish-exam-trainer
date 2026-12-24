@@ -23,7 +23,9 @@ docker compose up --build
 This starts PostgreSQL, Redis and the bot. On start the bot applies database migrations and loads
 questions into the database. Open your bot in Telegram and send `/start`.
 
-Commands: `/start`, `/quiz`, `/review`, `/delete_me`. In development mode also `/dev_quiz` and
+The "/" menu is set by the bot at start from one list (`bot/commands.py`): for everyone `/start`,
+`/quiz`, `/waitlist`, `/unsubscribe`, `/terms`, `/paysupport`, `/delete_me`; admins also see `/stats`,
+`/purchases`, `/refund`. Also available: `/review`, `/buy`, `/transfer`. In development mode also `/dev_quiz` and
 `/dev_card [0-35]` (a sample result card with the share button, to test sharing without questions).
 
 Admins (`ADMIN_IDS`) get a message at start and once a day if a reviewed question expires within

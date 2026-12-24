@@ -32,17 +32,8 @@ Production-бот **отдельный**, со своим токеном. Ток
 
 1. В Telegram: @BotFather → `/newbot`. Сохраните токен.
 2. `/setinline` → бот → `result`; `/setinlinefeedback` → бот → `100%`.
-3. `/setcommands` → бот → вставьте:
-   ```
-   start - начать
-   quiz - тест о Польше
-   review - разбор ошибок
-   buy - тренажёр B1
-   terms - условия покупки
-   paysupport - помощь с оплатой
-   unsubscribe - не сообщать о старте
-   delete_me - удалить мои данные
-   ```
+3. Меню команд (что Telegram показывает при вводе `/`) бот ставит сам при каждом запуске:
+   отдельно для всех и для администраторов. `/setcommands` в @BotFather не нужен.
 4. Свой Telegram ID узнайте у @userinfobot (для `ADMIN_IDS`).
 
 ## 2. Ключ SSH на вашем компьютере

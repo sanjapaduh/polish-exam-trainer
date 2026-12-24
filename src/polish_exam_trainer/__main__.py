@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from polish_exam_trainer.bot.admin_alerts import content_alerts_loop
 from polish_exam_trainer.bot.app import build_dispatcher
+from polish_exam_trainer.bot.commands import set_menu
 from polish_exam_trainer.bot.errors import notify_startup
 from polish_exam_trainer.bot.factory import create_bot
 from polish_exam_trainer.bot.rate_limit import RedisCounter
@@ -63,6 +64,7 @@ async def run() -> None:
             settings, storage, session_factory, rate_counter=RedisCounter(storage.redis)
         )
         await notify_startup(bot, settings, Translator())
+        await set_menu(bot, settings)  # errors are logged inside, the bot starts anyway
         alerts = asyncio.create_task(
             content_alerts_loop(bot, session_factory, settings, Translator())
         )

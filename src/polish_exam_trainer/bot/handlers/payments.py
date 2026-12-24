@@ -482,6 +482,30 @@ async def handle_waitlist_button(
         await callback.message.edit_text(translator.t(language, "waitlist_left"))
 
 
+async def handle_waitlist_command(
+    message: Message, session: AsyncSession, translator: Translator
+) -> None:
+    """/waitlist does what the "Notify me about the start" button does: asks for consent."""
+    if message.from_user is None:
+        return
+    user = await registered_user(session, message.from_user.id)
+    if user is None:
+        await message.answer(translator.t(pick_language(None, message.from_user), "need_start"))
+        return
+    language = pick_language(user, None)
+    if user.waitlist_joined_at is not None:
+        await message.answer(translator.t(language, "waitlist_joined"))
+        return
+    builder = InlineKeyboardBuilder()
+    builder.button(
+        text=translator.t(language, "waitlist_join_button"),
+        callback_data=WaitlistCallback(action="join"),
+    )
+    await message.answer(
+        translator.t(language, "waitlist_consent"), reply_markup=builder.as_markup()
+    )
+
+
 async def handle_unsubscribe(
     message: Message, session: AsyncSession, translator: Translator, clock: Clock
 ) -> None:
@@ -558,6 +582,7 @@ def create_router() -> Router:
     router.message.register(handle_paysupport, Command("paysupport"))
     router.message.register(handle_transfer, Command("transfer"))
     router.message.register(handle_unsubscribe, Command("unsubscribe"))
+    router.message.register(handle_waitlist_command, Command("waitlist"))
     router.message.register(handle_admin_refund, Command("refund"))
     router.message.register(handle_admin_purchases, Command("purchases"))
     router.message.register(handle_successful_payment, F.successful_payment)
