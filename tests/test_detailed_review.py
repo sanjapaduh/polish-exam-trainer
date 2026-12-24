@@ -1,21 +1,21 @@
 import random
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from polish_exam_trainer.db.models import Answer, Question
 from polish_exam_trainer.services.quiz import QuizService
 from polish_exam_trainer.services.review import ReviewService
-from tests.factories import FakeClock, add_full_pool, make_settings, make_user
+from tests.factories import (
+    FakeClock,
+    add_full_pool,
+    displayed_correct_option,
+    make_settings,
+    make_user,
+)
 
 
 async def correct_option(session: AsyncSession, answer_id: int) -> int:
-    result = await session.execute(
-        select(Question.correct_option)
-        .join(Answer, Answer.question_id == Question.id)
-        .where(Answer.id == answer_id)
-    )
-    return int(result.scalar_one())
+    """The shown button with the right answer (options are shuffled per attempt)."""
+    return await displayed_correct_option(session, answer_id)
 
 
 async def test_no_review_without_a_finished_attempt(session: AsyncSession) -> None:
@@ -87,7 +87,7 @@ async def test_review_shows_the_latest_finished_attempt(session: AsyncSession) -
 
     new = await quiz.start_attempt(user)
     while (view := await quiz.next_question(new, "ru")) is not None:
-        await quiz.answer(user, view.answer_id, 0)  # factory questions: option 0 is right
+        await quiz.answer(user, view.answer_id, await correct_option(session, view.answer_id))
 
     review = await ReviewService(session).latest_review(user, "ru")
 

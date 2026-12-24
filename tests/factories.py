@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from polish_exam_trainer.config import Settings
-from polish_exam_trainer.db.models import Question, QuestionStatus, User
+from polish_exam_trainer.db.models import Answer, Question, QuestionStatus, User
 from polish_exam_trainer.domain.quiz_rules import CURRENT_EVENTS, HISTORY, VALUES
 
 START = datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
@@ -68,6 +68,24 @@ async def add_questions(
     session.add_all(questions)
     await session.commit()
     return questions
+
+
+async def option_order(session: AsyncSession, answer_id: int) -> list[int]:
+    """Original option numbers in the order shown to the user (identity if not stored)."""
+    answer = await session.get_one(Answer, answer_id)
+    return list(answer.option_order) if answer.option_order else [0, 1, 2, 3]
+
+
+async def displayed_correct_option(session: AsyncSession, answer_id: int) -> int:
+    """The button (0-3 as shown) that holds the right answer, after options were shuffled."""
+    answer = await session.get_one(Answer, answer_id)
+    question = await session.get_one(Question, answer.question_id)
+    return (await option_order(session, answer_id)).index(question.correct_option)
+
+
+async def original_option(session: AsyncSession, answer_id: int, displayed: int) -> int:
+    """The original option number behind a shown button."""
+    return (await option_order(session, answer_id))[displayed]
 
 
 async def add_full_pool(session: AsyncSession) -> None:

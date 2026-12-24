@@ -15,7 +15,16 @@ from polish_exam_trainer.services.quiz import (
     NotEnoughQuestionsError,
     QuizService,
 )
-from tests.factories import START, FakeClock, add_full_pool, add_questions, make_settings, make_user
+from tests.factories import (
+    START,
+    FakeClock,
+    add_full_pool,
+    add_questions,
+    displayed_correct_option,
+    make_settings,
+    make_user,
+    original_option,
+)
 
 
 @pytest.fixture
@@ -28,12 +37,8 @@ def make_service(session: AsyncSession, clock: FakeClock, **settings: Any) -> Qu
 
 
 async def correct_option(session: AsyncSession, answer_id: int) -> int:
-    result = await session.execute(
-        select(Question.correct_option)
-        .join(Answer, Answer.question_id == Question.id)
-        .where(Answer.id == answer_id)
-    )
-    return int(result.scalar_one())
+    """The shown button with the right answer (options are shuffled per attempt)."""
+    return await displayed_correct_option(session, answer_id)
 
 
 async def answer_next(
@@ -385,7 +390,8 @@ async def test_second_answer_to_the_same_question_is_ignored(
     assert second.outcome == AnswerOutcome.ALREADY_ANSWERED
     stored = await session.get(Answer, view.answer_id)
     assert stored is not None
-    assert stored.selected_option == (right + 1) % 4
+    # The database keeps the original option number of the first (wrong) button.
+    assert stored.selected_option == await original_option(session, view.answer_id, (right + 1) % 4)
     assert stored.is_correct is False
 
 
