@@ -10,7 +10,7 @@ from aiogram.exceptions import TelegramAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from polish_exam_trainer.bot.handlers.payments import fmt_date, telegram_refunder
-from polish_exam_trainer.config import Settings
+from polish_exam_trainer.config import OFFSITE_MAX_AGE, Settings, offsite_pulled_at
 from polish_exam_trainer.db.base import utcnow
 from polish_exam_trainer.domain.content_health import ContentWarning
 from polish_exam_trainer.domain.payment_rules import schedule_is_stale, warsaw_today
@@ -113,6 +113,24 @@ async def run_daily_payment_tasks(
         logger.info("Automatic presale refunds: %d", refunded)
 
 
+async def check_offsite_backup(
+    bot: Bot,
+    settings: Settings,
+    translator: Translator,
+    *,
+    clock: Callable[[], datetime] = utcnow,
+) -> None:
+    """Warn admins when no backup was copied off the server for 3 days."""
+    if settings.backup_dir is None:
+        return  # local runs: no backups
+    pulled = offsite_pulled_at(settings.backup_dir)
+    if pulled is not None and clock() - pulled <= OFFSITE_MAX_AGE:
+        return
+    last = fmt_date(pulled.date()) if pulled else "—"
+    text = translator.t(settings.default_admin_language, "admin_offsite_stale", date=last)
+    await send_admin_alert(bot, settings.admin_ids, text)
+
+
 async def content_alerts_loop(
     bot: Bot,
     session_factory: async_sessionmaker[AsyncSession],
@@ -131,6 +149,10 @@ async def content_alerts_loop(
         except Exception:
             logger.exception("Daily payment tasks failed")
             await _alert_task_failed(bot, settings, translator, "payments")
+        try:
+            await check_offsite_backup(bot, settings, translator)
+        except Exception:
+            logger.exception("Offsite backup check failed")
         await asyncio.sleep(CHECK_INTERVAL_SECONDS)
 
 

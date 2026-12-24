@@ -1,6 +1,6 @@
 """Application settings, read from environment variables (and `.env` locally)."""
 
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     admin_ids: list[int] = []
     privacy_policy_url: str | None = None
     log_level: str = "INFO"
+
+    # Backup folder (mounted read-only into the bot in production): the bot reads the mark
+    # left by the offsite copy job. Not set locally.
+    backup_dir: Path | None = None
 
     # Folder with the full question base. It is kept outside git.
     questions_dir: Path | None = None
@@ -88,7 +92,22 @@ class Settings(BaseSettings):
 DEFAULT_DATABASE_PASSWORDS = {"bot", "postgres", "password", ""}
 
 
-def production_problems(settings: Settings) -> list[str]:
+# Written into the backup folder after a backup was copied off the server (e.g. by the
+# owner's Windows computer). Contains one UTC time: 2026-12-24T03:15:00Z
+OFFSITE_MARKER = "OFFSITE_PULLED_AT"
+OFFSITE_MAX_AGE = timedelta(days=3)
+
+
+def offsite_pulled_at(backup_dir: Path) -> datetime | None:
+    """When a backup was last copied off the server, or None if unknown."""
+    try:
+        text = (backup_dir / OFFSITE_MARKER).read_text(encoding="utf-8").strip()
+        return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    except (OSError, ValueError):
+        return None
+
+
+def production_problems(settings: Settings, *, now: datetime | None = None) -> list[str]:
     """Reasons the production bot must not start. Empty list: safe to start.
 
     Development settings (ENVIRONMENT=development) are not checked here.
@@ -101,4 +120,13 @@ def production_problems(settings: Settings) -> list[str]:
     password = make_url(settings.database_url).password or ""
     if password in DEFAULT_DATABASE_PASSWORDS:
         problems.append("DATABASE_URL uses a default password: set POSTGRES_PASSWORD")
+    if settings.presale_enabled:
+        # The server may disappear (free tier): no selling without a recent copy elsewhere.
+        pulled = offsite_pulled_at(settings.backup_dir) if settings.backup_dir else None
+        moment = now or datetime.now(UTC)
+        if pulled is None or moment - pulled > OFFSITE_MAX_AGE:
+            problems.append(
+                "PRESALE_ENABLED needs an offsite backup copy from the last 3 days "
+                "(see docs/deploy.md, offsite copies)"
+            )
     return problems
