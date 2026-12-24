@@ -33,19 +33,21 @@ def test_broken_marker_counts_as_missing(tmp_path: Path) -> None:
     assert offsite_pulled_at(tmp_path) is None
 
 
-def test_presale_is_refused_without_an_offsite_copy(tmp_path: Path) -> None:
+def test_bot_starts_with_presale_even_without_an_offsite_copy(tmp_path: Path) -> None:
+    # Requirement changed (owner, 2026-12-25): the bot always starts; only sales close.
     settings = make_settings(**SAFE, presale_enabled=True, backup_dir=tmp_path)
 
-    problems = production_problems(settings, now=NOW)
-
-    assert any("PRESALE_ENABLED" in p for p in problems)
+    assert production_problems(settings, now=NOW) == []
 
 
-def test_presale_is_refused_when_the_offsite_copy_is_older_than_3_days(tmp_path: Path) -> None:
+def test_bot_starts_with_presale_when_the_offsite_copy_is_older_than_3_days(
+    tmp_path: Path,
+) -> None:
+    # Requirement changed (owner, 2026-12-25): the bot always starts; only sales close.
     mark(tmp_path, NOW - timedelta(days=3, minutes=1))
     settings = make_settings(**SAFE, presale_enabled=True, backup_dir=tmp_path)
 
-    assert any("PRESALE_ENABLED" in p for p in production_problems(settings, now=NOW))
+    assert production_problems(settings, now=NOW) == []
 
 
 def test_presale_is_allowed_with_a_fresh_offsite_copy(tmp_path: Path) -> None:
