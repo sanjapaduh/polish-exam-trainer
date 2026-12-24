@@ -9,7 +9,7 @@ needed for EU long-term residence and citizenship.
 
 Interface languages: Russian and Ukrainian. B1 tasks are always in Polish.
 
-> Status: early development (stage 4 of 7, Telegram Stars payments; selling is switched off). The bot is not public yet.
+> Status: stage 5 of 7, ready to deploy (selling is switched off). The bot is not public yet.
 
 ## Quick start
 
@@ -78,6 +78,15 @@ uv run python -m polish_exam_trainer.check_questions questions/
 `ENVIRONMENT=development` (set in `.env.example`) enables `/dev_quiz`: a short quiz (4/1/1)
 from draft questions, marked as a draft and excluded from analytics. The default is `production`,
 where the command does not exist and the service refuses to start such a quiz.
+
+## Production
+
+A separate production bot runs from `docker-compose.prod.yml` with daily database backups, each checked
+by a test restore. Step-by-step guide for a fresh EU server: [docs/deploy.md](docs/deploy.md);
+server options and prices: [docs/servers.md](docs/servers.md). The bot refuses to start in production
+without `ADMIN_IDS` or with the default database password. Admins get a message at every start, on
+handler errors (no user text) and when a backup fails; `/stats` shows the funnel by traffic source.
+Each user is limited to 20 actions per 10 seconds (payments are never limited).
 
 ## Development
 
