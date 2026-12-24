@@ -6,16 +6,17 @@ questions:
   - code: hist-0001
     section: history_geo_society
     source_url: https://www.sejm.gov.pl/prawo/konst/polski/kon1.htm
-    correct: 1
+    correct: 2
+    shuffle_options: false  # years read better in order
     ru:
       text: В каком году была принята действующая Конституция Республики Польша?
-      options: ["1791", "1997", "1989", "2004"]
+      options: ["1791", "1989", "1997", "2004"]
       explanation: >-
         Действующую Конституцию Национальное собрание приняло 2 апреля 1997 года, затем её одобрили
         на референдуме. Конституция 3 мая 1791 года — историческая, первая в Европе.
     uk:
       text: У якому році була ухвалена чинна Конституція Республіки Польща?
-      options: ["1791", "1997", "1989", "2004"]
+      options: ["1791", "1989", "1997", "2004"]
       explanation: >-
         Чинну Конституцію Національні збори ухвалили 2 квітня 1997 року, потім її схвалили
         на референдумі. Конституція 3 травня 1791 року — історична, перша в Європі.
@@ -24,6 +25,7 @@ questions:
     section: history_geo_society
     source_url: https://www.sejm.gov.pl/prawo/konst/polski/kon1.htm
     correct: 2
+    shuffle_options: false
     ru:
       text: Сколько депутатов в Сейме Республики Польша?
       options: ["100", "360", "460", "560"]
@@ -36,29 +38,31 @@ questions:
   - code: hist-0003
     section: history_geo_society
     source_url: https://www.sejm.gov.pl/prawo/konst/polski/kon1.htm
-    correct: 0
+    correct: 1
+    shuffle_options: false
     ru:
       text: Сколько сенаторов в Сенате Республики Польша?
-      options: ["100", "49", "150", "460"]
+      options: ["49", "100", "150", "460"]
       explanation: Согласно статье 97 Конституции, Сенат состоит из 100 сенаторов.
     uk:
       text: Скільки сенаторів у Сенаті Республіки Польща?
-      options: ["100", "49", "150", "460"]
+      options: ["49", "100", "150", "460"]
       explanation: Відповідно до статті 97 Конституції, Сенат складається зі 100 сенаторів.
 
   - code: hist-0004
     section: history_geo_society
     source_url: https://www.sejm.gov.pl/prawo/konst/polski/kon1.htm
-    correct: 3
+    correct: 1
+    shuffle_options: false
     ru:
       text: На какой срок избирается Президент Республики Польша?
-      options: ["4 года", "6 лет", "7 лет", "5 лет"]
+      options: ["4 года", "5 лет", "6 лет", "7 лет"]
       explanation: >-
         Статья 127 Конституции: Президент избирается на пять лет и может быть переизбран
         только один раз.
     uk:
       text: На який строк обирають Президента Республіки Польща?
-      options: ["4 роки", "6 років", "7 років", "5 років"]
+      options: ["4 роки", "5 років", "6 років", "7 років"]
       explanation: >-
         Стаття 127 Конституції: Президента обирають на п’ять років, переобрати його можна
         лише один раз.
@@ -66,16 +70,17 @@ questions:
   - code: hist-0005
     section: history_geo_society
     source_url: https://european-union.europa.eu/principles-countries-history/eu-countries/poland_en
-    correct: 0
+    correct: 2
+    shuffle_options: false  # dates in chronological order
     ru:
       text: Когда Польша вступила в Европейский союз?
-      options: ["1 мая 2004 года", "1 января 1999 года", "12 марта 1999 года", "21 декабря 2007 года"]
+      options: ["1 января 1999 года", "12 марта 1999 года", "1 мая 2004 года", "21 декабря 2007 года"]
       explanation: >-
         Польша стала членом ЕС 1 мая 2004 года. 12 марта 1999 года Польша вступила в НАТО,
         а 21 декабря 2007 года — в Шенгенскую зону.
     uk:
       text: Коли Польща вступила до Європейського Союзу?
-      options: ["1 травня 2004 року", "1 січня 1999 року", "12 березня 1999 року", "21 грудня 2007 року"]
+      options: ["1 січня 1999 року", "12 березня 1999 року", "1 травня 2004 року", "21 грудня 2007 року"]
       explanation: >-
         Польща стала членом ЄС 1 травня 2004 року. 12 березня 1999 року Польща вступила до НАТО,
         а 21 грудня 2007 року — до Шенгенської зони.
@@ -83,14 +88,15 @@ questions:
   - code: hist-0006
     section: history_geo_society
     source_url: https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19980960603
-    correct: 1
+    correct: 2
+    shuffle_options: false
     ru:
       text: Сколько воеводств в Польше?
-      options: ["12", "16", "49", "8"]
+      options: ["8", "12", "16", "49"]
       explanation: С 1 января 1999 года Польша делится на 16 воеводств. До реформы их было 49.
     uk:
       text: Скільки воєводств у Польщі?
-      options: ["12", "16", "49", "8"]
+      options: ["8", "12", "16", "49"]
       explanation: З 1 січня 1999 року Польща поділяється на 16 воєводств. До реформи їх було 49.
 
   - code: curr-0001

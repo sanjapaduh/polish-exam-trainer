@@ -62,6 +62,8 @@ class Question(Base):
         default=QuestionStatus.DRAFT,
     )
     correct_option: Mapped[int]
+    # Shuffle options in each attempt. Off for years and numbers that read better in order.
+    shuffle_options: Mapped[bool] = mapped_column(default=True)
     # {"ru": {"text": ..., "options": [4 items], "explanation": ...}, "uk": {...}}
     content: Mapped[dict[str, Any]] = mapped_column(JSON)
     source_url: Mapped[str] = mapped_column(String(500))
@@ -100,6 +102,10 @@ class Answer(Base):
     )
     question_id: Mapped[int] = mapped_column(ForeignKey("questions.id"))
     position: Mapped[int]
+    # Original option numbers in the order shown, e.g. [2, 0, 3, 1]. Empty for rows made
+    # before options were shuffled: those keep the original order.
+    option_order: Mapped[list[int] | None] = mapped_column(JSON)
+    # Always the ORIGINAL option number, so scoring and review do not depend on the shuffle.
     selected_option: Mapped[int | None]
     is_correct: Mapped[bool | None]
     answered_at: Mapped[datetime | None]

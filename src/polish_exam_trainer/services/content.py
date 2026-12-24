@@ -10,12 +10,15 @@ File format (any *.yaml file, subfolders included):
         checked_at: 2026-12-24            # required for current_events
         expires_at: 2027-06-30            # required for current_events
         correct: 1                        # index of the right option, 0-3
+        shuffle_options: true             # default true; false for years and numbers
         ru: {text: ..., options: [4 items], explanation: ...}
         uk: {text: ..., options: [4 items], explanation: ...}
 
 Only a human sets `status: reviewed`, by editing the file after checking the question.
+Options are shuffled in each attempt, so an explanation must never name a letter ("answer B").
 """
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
@@ -42,6 +45,13 @@ OPTIONS_PER_QUESTION = 4
 
 NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
+# "ответ B", "вариант Г", "відповідь: В", "answer C": a letter means nothing once options are
+# shuffled. Latin A-D and Cyrillic А-Г, as a separate word after one of these words.
+OPTION_LETTER_REFERENCE = re.compile(
+    # The word in any case, the letter only in capitals ("ответ в статье" is fine).
+    r"\b(?i:ответ|вариант|відповідь|варіант|answer|option)\w*\s*[:\-–—]?\s*[«\"']?[A-DА-Г]\b"
+)
+
 
 class ContentError(Exception):
     """A question file is missing, broken or inconsistent."""
@@ -56,6 +66,16 @@ class LocalizedQuestion(BaseModel):
     )
     explanation: NonEmptyText
 
+    @model_validator(mode="after")
+    def explanation_names_no_letter(self) -> "LocalizedQuestion":
+        match = OPTION_LETTER_REFERENCE.search(self.explanation)
+        if match:
+            raise ValueError(
+                f"explanation refers to an option letter ({match.group(0)!r}); options are "
+                "shuffled, so name the answer itself"
+            )
+        return self
+
 
 class QuestionData(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -68,6 +88,7 @@ class QuestionData(BaseModel):
     checked_at: date | None = None
     expires_at: date | None = None
     correct: int = Field(ge=0, le=OPTIONS_PER_QUESTION - 1)
+    shuffle_options: bool = True
     ru: LocalizedQuestion
     uk: LocalizedQuestion
 
@@ -133,6 +154,7 @@ async def sync_questions(session: AsyncSession, questions: list[QuestionData]) -
             "section": data.section,
             "status": QuestionStatus(data.status),
             "correct_option": data.correct,
+            "shuffle_options": data.shuffle_options,
             "content": data.localized_content(),
             "source_url": data.source_url,
             "checked_at": data.checked_at,

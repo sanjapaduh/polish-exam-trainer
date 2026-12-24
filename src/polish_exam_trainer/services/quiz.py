@@ -83,6 +83,11 @@ def localized(question: Question, language: str) -> dict[str, Any]:
     return content
 
 
+def shown_order(answer: Answer) -> list[int]:
+    """Original option numbers in the order shown. Old rows without an order keep the original."""
+    return list(answer.option_order) if answer.option_order else list(range(OPTIONS_PER_QUESTION))
+
+
 class QuizService:
     def __init__(
         self,
@@ -148,7 +153,12 @@ class QuizService:
         self._session.add(attempt)
         await self._session.flush()
         self._session.add_all(
-            Answer(attempt_id=attempt.id, question_id=question.id, position=position)
+            Answer(
+                attempt_id=attempt.id,
+                question_id=question.id,
+                position=position,
+                option_order=self._option_order(question),
+            )
             for position, question in enumerate(questions, start=1)
         )
         if not dev:
@@ -207,7 +217,7 @@ class QuizService:
             total=await self._count_answers(attempt),
             section=question.section,
             text=content["text"],
-            options=tuple(content["options"]),
+            options=tuple(content["options"][i] for i in shown_order(answer)),
             is_draft=attempt.is_dev,
             remaining=attempt.deadline_at - self._clock(),
         )
@@ -234,8 +244,9 @@ class QuizService:
             return AnswerReply(AnswerOutcome.ALREADY_ANSWERED, attempt)
 
         question = await self._session.get_one(Question, answer.question_id)
-        answer.selected_option = option
-        answer.is_correct = option == question.correct_option
+        original = shown_order(answer)[option]  # the button pressed -> the original option
+        answer.selected_option = original
+        answer.is_correct = original == question.correct_option
         answer.answered_at = self._clock()
         await self._session.flush()
 
@@ -317,6 +328,12 @@ class QuizService:
         if unanswered_only:
             query = query.where(Answer.selected_option.is_(None))
         return int((await self._session.execute(query)).scalar_one())
+
+    def _option_order(self, question: Question) -> list[int]:
+        order = list(range(OPTIONS_PER_QUESTION))
+        if question.shuffle_options:
+            self._rng.shuffle(order)
+        return order
 
     def _rules(self, dev: bool) -> QuizRules:
         return self._settings.dev_quiz if dev else self._settings.citizenship_quiz
