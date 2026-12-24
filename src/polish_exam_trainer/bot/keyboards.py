@@ -25,6 +25,10 @@ class OfferCallback(CallbackData, prefix="offer"):
     """Open the B1 trainer offer (paywall)."""
 
 
+class WaitlistCallback(CallbackData, prefix="wait"):
+    action: str  # "ask" explains and asks for consent, "join", "leave"
+
+
 class AnswerCallback(CallbackData, prefix="ans"):
     answer_id: int
     option: int

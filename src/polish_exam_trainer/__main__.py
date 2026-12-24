@@ -3,13 +3,11 @@
 import asyncio
 import logging
 
-from aiogram import Bot
-from aiogram.client.default import DefaultBotProperties
-from aiogram.enums import ParseMode
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from polish_exam_trainer.bot.admin_alerts import content_alerts_loop
 from polish_exam_trainer.bot.app import build_dispatcher
+from polish_exam_trainer.bot.factory import create_bot
 from polish_exam_trainer.bot.storage import create_fsm_storage
 from polish_exam_trainer.config import SAMPLE_CONTENT_DIR, Settings
 from polish_exam_trainer.db.session import create_engine, create_session_factory
@@ -45,14 +43,13 @@ async def run() -> None:
     )
     if settings.environment == "development":
         logger.warning("ENVIRONMENT=development: /dev_quiz with draft questions is enabled")
+    if settings.telegram_test_environment:
+        logger.warning("Using Telegram's TEST environment: test accounts and test Stars only")
 
     engine = create_engine(settings.database_url)
     session_factory = create_session_factory(engine)
     storage = create_fsm_storage(settings)
-    bot = Bot(
-        settings.bot_token.get_secret_value(),
-        default=DefaultBotProperties(parse_mode=ParseMode.HTML),
-    )
+    bot = create_bot(settings)
     try:
         await sync_content(settings, session_factory)
         dispatcher = build_dispatcher(settings, storage, session_factory)

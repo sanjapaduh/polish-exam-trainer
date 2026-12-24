@@ -102,6 +102,8 @@ class PaymentService:
         self._clock = clock
         self._users = UserRepository(session)
         self._events = EventRepository(session)
+        # Purchases the last auto_refund_presale() could not refund; the caller alerts admins.
+        self.failed_refunds: list[Purchase] = []
 
     # --- what is on sale ------------------------------------------------------------
 
@@ -273,6 +275,13 @@ class PaymentService:
             return RefundStatus.ALREADY_REFUNDED
         return await self._refund(purchase, refunder, reason=reason)
 
+    async def refund_before_deletion(self, user: User, refunder: Refunder) -> RefundStatus | None:
+        """/delete_me: refund a still-refundable purchase first. None: nothing to refund."""
+        purchase = await self.refundable_purchase(user)
+        if purchase is None:
+            return None
+        return await self._refund(purchase, refunder, reason="delete_me")
+
     async def mark_refunded(self, charge_id: str) -> bool:
         """Telegram reported a refund (refunded_payment). True if this changed anything."""
         purchase = await self._purchase_by_charge(charge_id)
@@ -297,11 +306,14 @@ class PaymentService:
             )
         )
         refunded = 0
+        self.failed_refunds = []
+        # One failure must not stop the others; failed ones stay `paid` and are retried next run.
         for purchase in result.scalars().all():
-            if await self._refund(purchase, refunder, reason="auto_presale") == (
-                RefundStatus.REFUNDED
-            ):
+            status = await self._refund(purchase, refunder, reason="auto_presale")
+            if status == RefundStatus.REFUNDED:
                 refunded += 1
+            else:
+                self.failed_refunds.append(purchase)
         return refunded
 
     async def _refund(self, purchase: Purchase, refunder: Refunder, *, reason: str) -> RefundStatus:

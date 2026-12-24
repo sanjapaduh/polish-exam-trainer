@@ -26,7 +26,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from polish_exam_trainer.bot.helpers import pick_language, registered_user
-from polish_exam_trainer.bot.keyboards import OfferCallback
+from polish_exam_trainer.bot.keyboards import OfferCallback, WaitlistCallback
 from polish_exam_trainer.config import Settings
 from polish_exam_trainer.db.models import Purchase, PurchaseStatus, User
 from polish_exam_trainer.domain.payment_rules import (
@@ -46,6 +46,7 @@ from polish_exam_trainer.services.payments import (
     SaleMode,
     build_payload,
 )
+from polish_exam_trainer.services.waitlist import WaitlistService
 
 logger = logging.getLogger(__name__)
 
@@ -114,7 +115,16 @@ async def send_offer(
     offer = await payments.offer(user)
 
     if offer.mode == SaleMode.NONE:
-        await message.answer(translator.t(language, "sale_not_open"))
+        # Sales are closed: offer the waiting list (a separate consent, asked on the next step).
+        joined = user.waitlist_joined_at is not None
+        builder = InlineKeyboardBuilder()
+        builder.button(
+            text=translator.t(language, "waitlist_leave_button" if joined else "waitlist_button"),
+            callback_data=WaitlistCallback(action="leave" if joined else "ask"),
+        )
+        await message.answer(
+            translator.t(language, "sale_not_open"), reply_markup=builder.as_markup()
+        )
         return
     if offer.slots_left == 0:
         await message.answer(translator.t(language, "presale_full"))
@@ -434,6 +444,51 @@ async def handle_transfer(
     )
 
 
+# --- waiting list ----------------------------------------------------------------------------
+
+
+async def handle_waitlist_button(
+    callback: CallbackQuery,
+    callback_data: WaitlistCallback,
+    session: AsyncSession,
+    translator: Translator,
+    clock: Clock,
+) -> None:
+    user = await registered_user(session, callback.from_user.id)
+    await callback.answer()
+    if user is None or not isinstance(callback.message, Message):
+        return
+    language = pick_language(user, None)
+    waitlist = WaitlistService(session, clock=clock)
+
+    if callback_data.action == "ask":
+        builder = InlineKeyboardBuilder()
+        builder.button(
+            text=translator.t(language, "waitlist_join_button"),
+            callback_data=WaitlistCallback(action="join"),
+        )
+        await callback.message.answer(
+            translator.t(language, "waitlist_consent"), reply_markup=builder.as_markup()
+        )
+    elif callback_data.action == "join":
+        await waitlist.join(user)
+        await callback.message.edit_text(translator.t(language, "waitlist_joined"))
+    elif callback_data.action == "leave":
+        await waitlist.leave(user)
+        await callback.message.edit_text(translator.t(language, "waitlist_left"))
+
+
+async def handle_unsubscribe(
+    message: Message, session: AsyncSession, translator: Translator, clock: Clock
+) -> None:
+    if message.from_user is None:
+        return
+    user = await registered_user(session, message.from_user.id)
+    language = pick_language(user, message.from_user)
+    left = user is not None and await WaitlistService(session, clock=clock).leave(user)
+    await message.answer(translator.t(language, "waitlist_left" if left else "waitlist_not_joined"))
+
+
 # --- admin -------------------------------------------------------------------------------------
 
 
@@ -498,6 +553,7 @@ def create_router() -> Router:
     router.message.register(handle_terms, Command("terms"))
     router.message.register(handle_paysupport, Command("paysupport"))
     router.message.register(handle_transfer, Command("transfer"))
+    router.message.register(handle_unsubscribe, Command("unsubscribe"))
     router.message.register(handle_admin_refund, Command("refund"))
     router.message.register(handle_admin_purchases, Command("purchases"))
     router.message.register(handle_successful_payment, F.successful_payment)
@@ -507,4 +563,5 @@ def create_router() -> Router:
     router.callback_query.register(handle_session_choice, BuyCallback.filter())
     router.callback_query.register(handle_accept_terms, AcceptTermsCallback.filter())
     router.callback_query.register(handle_refund_button, RefundCallback.filter())
+    router.callback_query.register(handle_waitlist_button, WaitlistCallback.filter())
     return router

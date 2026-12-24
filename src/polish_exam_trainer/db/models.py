@@ -26,6 +26,8 @@ class User(Base):
     # Purchase terms (/terms) accepted before paying, and which version of them.
     terms_accepted_at: Mapped[datetime | None]
     terms_version: Mapped[str | None] = mapped_column(String(32))
+    # Separate consent to one message when the B1 trainer goes on sale. Empty = not subscribed.
+    waitlist_joined_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 

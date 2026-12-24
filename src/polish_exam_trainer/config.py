@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     bot_token: SecretStr
     # "development" enables /dev_quiz with draft questions. Never use it in production.
     environment: Literal["development", "production"] = "production"
+    # Telegram's separate test environment (test accounts, test Stars). Development only.
+    telegram_test_environment: bool = False
     database_url: str = "postgresql+asyncpg://bot:bot@localhost:5432/bot"
     redis_url: str = "redis://localhost:6379/0"
     # How long the dialog state (language, link parameters before consent) lives in Redis.
@@ -64,6 +66,12 @@ class Settings(BaseSettings):
     support_contact: str | None = None
     # Bump when /terms changes; acceptance is stored with this version.
     terms_version: str = "2026-12-24"
+
+    @model_validator(mode="after")
+    def test_environment_only_in_development(self) -> "Settings":
+        if self.telegram_test_environment and self.environment != "development":
+            raise ValueError("TELEGRAM_TEST_ENVIRONMENT needs ENVIRONMENT=development")
+        return self
 
     @model_validator(mode="after")
     def sale_needs_trainer(self) -> "Settings":

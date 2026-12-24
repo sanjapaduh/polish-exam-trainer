@@ -3,21 +3,22 @@
 from collections.abc import Callable
 from datetime import datetime
 
-from aiogram import Router
+from aiogram import Bot, Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from polish_exam_trainer.bot.handlers.payments import RefundCallback
+from polish_exam_trainer.bot.admin_alerts import send_admin_alert
+from polish_exam_trainer.bot.handlers.payments import RefundCallback, telegram_refunder
 from polish_exam_trainer.bot.helpers import pick_language
 from polish_exam_trainer.bot.keyboards import DeleteMeCallback, delete_keyboard
 from polish_exam_trainer.config import Settings
 from polish_exam_trainer.db.repositories import UserRepository
 from polish_exam_trainer.locales.i18n import Translator
 from polish_exam_trainer.services.account import AccountService
-from polish_exam_trainer.services.payments import PaymentService
+from polish_exam_trainer.services.payments import PaymentService, RefundStatus
 
 
 async def handle_delete_me(
@@ -66,12 +67,33 @@ async def handle_delete_me(
 async def handle_delete_confirmation(
     callback: CallbackQuery,
     callback_data: DeleteMeCallback,
+    bot: Bot,
     session: AsyncSession,
     state: FSMContext,
+    settings: Settings,
     translator: Translator,
+    clock: Callable[[], datetime],
 ) -> None:
     user = await UserRepository(session).get_by_telegram_id(callback.from_user.id)
     language = pick_language(user, callback.from_user)  # read before the data is gone
+
+    if callback_data.confirm and user is not None:
+        # A still-refundable purchase is refunded first: after deletion the user could no
+        # longer ask for it. If Telegram refuses, keep the profile and tell an admin.
+        payments = PaymentService(session, settings, clock=clock)
+        purchase = await payments.refundable_purchase(user)
+        status = await payments.refund_before_deletion(user, telegram_refunder(bot))
+        if status == RefundStatus.FAILED and purchase is not None:
+            alert = translator.t(
+                settings.default_admin_language,
+                "admin_delete_refund_failed",
+                charge=purchase.telegram_payment_charge_id,
+            )
+            await send_admin_alert(bot, settings.admin_ids, alert)
+            await callback.answer()
+            if isinstance(callback.message, Message):
+                await callback.message.edit_text(translator.t(language, "delete_refund_failed"))
+            return
 
     if not callback_data.confirm:
         text = translator.t(language, "delete_cancelled")

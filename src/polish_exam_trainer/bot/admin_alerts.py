@@ -100,6 +100,13 @@ async def run_daily_payment_tasks(
     async with session_factory() as session:
         payments = PaymentService(session, settings, clock=clock)
         refunded = await payments.auto_refund_presale(telegram_refunder(bot))
+        failed = [p.telegram_payment_charge_id for p in payments.failed_refunds]
+    if failed:
+        text = translator.t(
+            language, "admin_refund_failed", count=len(failed), charges=", ".join(failed)
+        )
+        await send_admin_alert(bot, settings.admin_ids, text)
+        logger.warning("Automatic presale refunds failed: %d, retry next run", len(failed))
     if refunded:
         text = translator.t(language, "admin_auto_refund", count=refunded)
         await send_admin_alert(bot, settings.admin_ids, text)
