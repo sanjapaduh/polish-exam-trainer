@@ -25,3 +25,60 @@ welcome: |-
 welcome_back: "З поверненням!"
 
 session_expired: "Ця кнопка застаріла. Натисніть /start, щоб почати знову."
+
+menu_quiz_button: "🇵🇱 Тест: чи склав би ти іспит на громадянство?"
+
+need_start: "Спочатку натисніть /start і дайте згоду на обробку даних."
+
+disclaimer_unofficial: "⚠️ Неофіційний тест. Закон поки що проєкт, справжні питання не опубліковані."
+
+quiz_intro: |-
+  <b>Чи склав би ти іспит на громадянство Польщі?</b>
+
+  {questions} питань, {minutes} хвилин. Скласти потрібно кожен розділ окремо:
+  {sections}
+
+  Таймер запускається одразу й не зупиняється, навіть якщо ви зробите перерву. Прогрес зберігається: можна повернутися й продовжити, поки час не вийшов.
+
+quiz_intro_section: "• {title}: {threshold} з {questions}"
+quiz_start_button: "Почати тест"
+quiz_continue_button: "Продовжити тест"
+quiz_retry_button: "Пройти ще раз"
+quiz_resume: "У вас є незавершений тест. Залишилося {minutes} хв."
+
+quiz_not_enough_questions: |-
+  Тест поки недоступний: питання ще проходять перевірку.
+  Ми показуємо лише перевірені питання. Спробуйте пізніше.
+
+quiz_question: |-
+  <b>Питання {position}/{total}</b> · {section}
+  ⏱ Залишилося {minutes} хв.
+
+  {text}
+
+  {options}
+
+answer_not_accepted: "Це питання вже не активне."
+quiz_time_is_up: "⏰ Час вийшов. Питання без відповіді зараховано як неправильні."
+quiz_result_passed: "✅ <b>Ви б склали!</b>"
+quiz_result_failed: "❌ <b>Поки що не склали б.</b>"
+quiz_result_section: "{mark} {title}: {correct}/{total} (потрібно {threshold})"
+quiz_result_mistakes_title: "<b>Помилки:</b>"
+quiz_result_mistake: "{position}. {question}\n    Ваша відповідь: {answer}"
+quiz_result_no_answer: "немає відповіді"
+quiz_result_more_mistakes: "…і ще {count}"
+
+draft_label: "🛠 <b>ЧЕРНЕТКА</b> · режим розробки, питання не перевірені"
+
+section_history_geo_society: "Історія, географія, устрій суспільства"
+section_current_events: "Актуальні події"
+section_values: "Основні цінності"
+
+delete_confirm: |-
+  Видалити всі ваші дані: профіль, результати тестів і відповіді? Це не можна скасувати.
+  Знеособлена статистика без зв’язку з вами збережеться.
+delete_yes_button: "Так, видалити"
+delete_no_button: "Скасувати"
+deleted: "Ваші дані видалено. Якщо захочете повернутися, натисніть /start."
+delete_cancelled: "Видалення скасовано."
+nothing_to_delete: "У нас немає ваших даних."

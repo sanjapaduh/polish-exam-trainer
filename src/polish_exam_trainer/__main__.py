@@ -6,11 +6,33 @@ import logging
 from aiogram import Bot
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.fsm.storage.redis import RedisStorage
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from polish_exam_trainer.bot.app import build_dispatcher
-from polish_exam_trainer.config import Settings
+from polish_exam_trainer.bot.storage import create_fsm_storage
+from polish_exam_trainer.config import SAMPLE_CONTENT_DIR, Settings
 from polish_exam_trainer.db.session import create_engine, create_session_factory
+from polish_exam_trainer.services.content import load_questions, sync_questions
+
+logger = logging.getLogger(__name__)
+
+
+async def sync_content(
+    settings: Settings, session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    """Load questions from the repository samples and from QUESTIONS_DIR into the database."""
+    folders = [SAMPLE_CONTENT_DIR]
+    if settings.questions_dir is not None:
+        folders.append(settings.questions_dir)
+    questions = load_questions(folders)  # a broken file stops the start: fix it first
+    async with session_factory() as session:
+        report = await sync_questions(session, questions)
+    logger.info(
+        "Questions: %d in files, %d created, %d updated",
+        len(questions),
+        report.created,
+        report.updated,
+    )
 
 
 async def run() -> None:
@@ -19,15 +41,19 @@ async def run() -> None:
     logging.basicConfig(
         level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
+    if settings.environment == "development":
+        logger.warning("ENVIRONMENT=development: /dev_quiz with draft questions is enabled")
 
     engine = create_engine(settings.database_url)
-    storage = RedisStorage.from_url(settings.redis_url)
+    session_factory = create_session_factory(engine)
+    storage = create_fsm_storage(settings)
     bot = Bot(
         settings.bot_token.get_secret_value(),
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
-    dispatcher = build_dispatcher(settings, storage, create_session_factory(engine))
     try:
+        await sync_content(settings, session_factory)
+        dispatcher = build_dispatcher(settings, storage, session_factory)
         await dispatcher.start_polling(bot)
     finally:
         await bot.session.close()

@@ -6,6 +6,7 @@ from polish_exam_trainer.locales.i18n import Translator
 
 # Language names are shown in their own language, so they are not translated.
 LANGUAGE_NAMES = {"ru": "Русский", "uk": "Українська"}
+OPTION_LETTERS = ("A", "B", "C", "D")
 
 
 class LanguageCallback(CallbackData, prefix="lang"):
@@ -14,6 +15,19 @@ class LanguageCallback(CallbackData, prefix="lang"):
 
 class ConsentCallback(CallbackData, prefix="consent"):
     accepted: bool
+
+
+class QuizCallback(CallbackData, prefix="quiz"):
+    action: str  # "intro" shows the rules, "start" starts or continues the attempt
+
+
+class AnswerCallback(CallbackData, prefix="ans"):
+    answer_id: int
+    option: int
+
+
+class DeleteMeCallback(CallbackData, prefix="delete_me"):
+    confirm: bool
 
 
 def language_keyboard() -> InlineKeyboardMarkup:
@@ -34,4 +48,42 @@ def consent_keyboard(translator: Translator, language: str) -> InlineKeyboardMar
         callback_data=ConsentCallback(accepted=False),
     )
     builder.adjust(1)
+    return builder.as_markup()
+
+
+def menu_keyboard(translator: Translator, language: str | None) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(
+        text=translator.t(language, "menu_quiz_button"), callback_data=QuizCallback(action="intro")
+    )
+    return builder.as_markup()
+
+
+def single_button(text: str, action: str) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text=text, callback_data=QuizCallback(action=action))
+    return builder.as_markup()
+
+
+def answer_keyboard(answer_id: int) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for option, letter in enumerate(OPTION_LETTERS):
+        builder.button(
+            text=letter, callback_data=AnswerCallback(answer_id=answer_id, option=option)
+        )
+    builder.adjust(4)
+    return builder.as_markup()
+
+
+def delete_keyboard(translator: Translator, language: str) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(
+        text=translator.t(language, "delete_yes_button"),
+        callback_data=DeleteMeCallback(confirm=True),
+    )
+    builder.button(
+        text=translator.t(language, "delete_no_button"),
+        callback_data=DeleteMeCallback(confirm=False),
+    )
+    builder.adjust(2)
     return builder.as_markup()

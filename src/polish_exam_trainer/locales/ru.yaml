@@ -25,3 +25,60 @@ welcome: |-
 welcome_back: "С возвращением!"
 
 session_expired: "Эта кнопка устарела. Нажмите /start, чтобы начать заново."
+
+menu_quiz_button: "🇵🇱 Тест: сдал бы ты экзамен на гражданство?"
+
+need_start: "Сначала нажмите /start и дайте согласие на обработку данных."
+
+disclaimer_unofficial: "⚠️ Неофициальный тест. Закон пока проект, настоящие вопросы не опубликованы."
+
+quiz_intro: |-
+  <b>Сдал бы ты экзамен на гражданство Польши?</b>
+
+  {questions} вопросов, {minutes} минут. Сдать нужно каждый раздел отдельно:
+  {sections}
+
+  Таймер запускается сразу и не останавливается, даже если вы сделаете перерыв. Прогресс сохраняется: можно вернуться и продолжить, пока время не вышло.
+
+quiz_intro_section: "• {title}: {threshold} из {questions}"
+quiz_start_button: "Начать тест"
+quiz_continue_button: "Продолжить тест"
+quiz_retry_button: "Пройти ещё раз"
+quiz_resume: "У вас есть незавершённый тест. Осталось {minutes} мин."
+
+quiz_not_enough_questions: |-
+  Тест пока недоступен: вопросы ещё проходят проверку.
+  Мы показываем только проверенные вопросы. Попробуйте позже.
+
+quiz_question: |-
+  <b>Вопрос {position}/{total}</b> · {section}
+  ⏱ Осталось {minutes} мин.
+
+  {text}
+
+  {options}
+
+answer_not_accepted: "Этот вопрос уже не активен."
+quiz_time_is_up: "⏰ Время вышло. Вопросы без ответа засчитаны как неверные."
+quiz_result_passed: "✅ <b>Вы бы сдали!</b>"
+quiz_result_failed: "❌ <b>Пока не сдали бы.</b>"
+quiz_result_section: "{mark} {title}: {correct}/{total} (нужно {threshold})"
+quiz_result_mistakes_title: "<b>Ошибки:</b>"
+quiz_result_mistake: "{position}. {question}\n    Ваш ответ: {answer}"
+quiz_result_no_answer: "нет ответа"
+quiz_result_more_mistakes: "…и ещё {count}"
+
+draft_label: "🛠 <b>ЧЕРНОВИК</b> · режим разработки, вопросы не проверены"
+
+section_history_geo_society: "История, география, устройство общества"
+section_current_events: "Актуальные события"
+section_values: "Основные ценности"
+
+delete_confirm: |-
+  Удалить все ваши данные: профиль, результаты тестов и ответы? Это нельзя отменить.
+  Обезличенная статистика без связи с вами сохранится.
+delete_yes_button: "Да, удалить"
+delete_no_button: "Отмена"
+deleted: "Ваши данные удалены. Если захотите вернуться, нажмите /start."
+delete_cancelled: "Удаление отменено."
+nothing_to_delete: "У нас нет ваших данных."

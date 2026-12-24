@@ -16,13 +16,12 @@ from polish_exam_trainer.bot.keyboards import (
     LanguageCallback,
     consent_keyboard,
     language_keyboard,
+    menu_keyboard,
 )
 from polish_exam_trainer.config import Settings
 from polish_exam_trainer.domain.start_payload import StartPayload
 from polish_exam_trainer.locales.i18n import DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES, Translator
 from polish_exam_trainer.services.onboarding import OnboardingService
-
-router = Router(name="start")
 
 
 class Onboarding(StatesGroup):
@@ -30,7 +29,6 @@ class Onboarding(StatesGroup):
     giving_consent = State()
 
 
-@router.message(CommandStart())
 async def handle_start(
     message: Message,
     command: CommandObject,
@@ -44,7 +42,10 @@ async def handle_start(
 
     if result.is_registered:
         await state.clear()
-        await message.answer(translator.t(result.language, "welcome_back"))
+        await message.answer(
+            translator.t(result.language, "welcome_back"),
+            reply_markup=menu_keyboard(translator, result.language),
+        )
         return
 
     await state.set_state(Onboarding.choosing_language)
@@ -56,7 +57,6 @@ async def handle_start(
     await message.answer(text, reply_markup=language_keyboard())
 
 
-@router.callback_query(Onboarding.choosing_language, LanguageCallback.filter())
 async def handle_language(
     callback: CallbackQuery,
     callback_data: LanguageCallback,
@@ -78,7 +78,6 @@ async def handle_language(
     await callback.answer()
 
 
-@router.callback_query(Onboarding.giving_consent, ConsentCallback.filter())
 async def handle_consent(
     callback: CallbackQuery,
     callback_data: ConsentCallback,
@@ -94,21 +93,36 @@ async def handle_consent(
         payload = StartPayload(source=data.get("source"), referral_code=data.get("referral_code"))
         await service.accept_consent(callback.from_user.id, language=language, payload=payload)
         text = translator.t(language, "welcome")
+        markup = menu_keyboard(translator, language)
     else:
         await service.decline_consent(callback.from_user.id)
         text = translator.t(language, "consent_declined")
+        markup = None
 
     await state.clear()
     if isinstance(callback.message, Message):
-        await callback.message.edit_text(text)
+        await callback.message.edit_text(text, reply_markup=markup)
     await callback.answer()
 
 
-@router.callback_query(LanguageCallback.filter())
-@router.callback_query(ConsentCallback.filter())
 async def handle_expired_onboarding_button(
     callback: CallbackQuery, state: FSMContext, translator: Translator
 ) -> None:
     """A button from an old /start message was pressed after the dialog state was lost."""
     language = (await state.get_data()).get("language")
     await callback.answer(translator.t(language, "session_expired"), show_alert=True)
+
+
+def create_router() -> Router:
+    router = Router(name="start")
+    router.message.register(handle_start, CommandStart())
+    router.callback_query.register(
+        handle_language, Onboarding.choosing_language, LanguageCallback.filter()
+    )
+    router.callback_query.register(
+        handle_consent, Onboarding.giving_consent, ConsentCallback.filter()
+    )
+    # Old buttons pressed after the dialog state expired (registered last, so it is a fallback).
+    router.callback_query.register(handle_expired_onboarding_button, LanguageCallback.filter())
+    router.callback_query.register(handle_expired_onboarding_button, ConsentCallback.filter())
+    return router

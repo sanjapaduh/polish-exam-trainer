@@ -97,6 +97,9 @@ class QuizService:
         self._rng = rng or random.SystemRandom()
         self._events = EventRepository(session)
 
+    def now(self) -> datetime:
+        return self._clock()
+
     # --- starting and resuming ---------------------------------------------------
 
     async def get_active_attempt(self, user: User) -> Attempt | None:
