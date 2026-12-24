@@ -54,7 +54,8 @@ class OnboardingService:
         user = await self._get_or_create(telegram_id)
         user.language = language
         user.data_consent_declined_at = None
-        if user.data_consent_at is None:
+        is_first_consent = user.data_consent_at is None
+        if is_first_consent:
             user.data_consent_at = utcnow()
 
         # The first source and inviter win; later links never overwrite them.
@@ -64,6 +65,10 @@ class OnboardingService:
             inviter = await self._users.get_by_referral_code(payload.referral_code)
             if inviter is not None and inviter.id != user.id:
                 user.referred_by_id = inviter.id
+
+        # Repeated /start inflates `start`; the funnel counts conversion from this event.
+        if is_first_consent:
+            await self._events.add("consent_given", user_id=user.id, source=user.source)
 
         await self._session.commit()
         return user
