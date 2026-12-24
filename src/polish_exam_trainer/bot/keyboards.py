@@ -1,5 +1,5 @@
 from aiogram.filters.callback_data import CallbackData
-from aiogram.types import InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, SwitchInlineQueryChosenChat
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from polish_exam_trainer.locales.i18n import Translator
@@ -18,7 +18,7 @@ class ConsentCallback(CallbackData, prefix="consent"):
 
 
 class QuizCallback(CallbackData, prefix="quiz"):
-    action: str  # "intro" shows the rules, "start" starts or continues the attempt
+    action: str  # "intro" rules, "start" start or continue, "review" detailed review
 
 
 class AnswerCallback(CallbackData, prefix="ans"):
@@ -87,3 +87,25 @@ def delete_keyboard(translator: Translator, language: str) -> InlineKeyboardMark
     )
     builder.adjust(2)
     return builder.as_markup()
+
+
+def _share_button(translator: Translator, language: str) -> InlineKeyboardButton:
+    """Opens the chat picker; the chosen chat gets the user's card via inline mode."""
+    return InlineKeyboardButton(
+        text=translator.t(language, "share_button"),
+        switch_inline_query_chosen_chat=SwitchInlineQueryChosenChat(
+            query="", allow_user_chats=True, allow_group_chats=True
+        ),
+    )
+
+
+def share_keyboard(translator: Translator, language: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[_share_button(translator, language)]])
+
+
+def result_keyboard(translator: Translator, language: str) -> InlineKeyboardMarkup:
+    review = InlineKeyboardButton(
+        text=translator.t(language, "review_button"),
+        callback_data=QuizCallback(action="review").pack(),
+    )
+    return InlineKeyboardMarkup(inline_keyboard=[[_share_button(translator, language)], [review]])

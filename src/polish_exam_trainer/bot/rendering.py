@@ -9,10 +9,13 @@ from polish_exam_trainer.bot.keyboards import OPTION_LETTERS
 from polish_exam_trainer.domain.quiz_rules import QuizRules
 from polish_exam_trainer.locales.i18n import Translator
 from polish_exam_trainer.services.quiz import AttemptResult, QuestionView
+from polish_exam_trainer.services.review import DetailedReview
 
 # Telegram allows 4096 characters per message; keep the mistakes list well below that.
 MAX_MISTAKES_SHOWN = 10
 MAX_QUESTION_CHARS = 120
+# The detailed review is split into several messages of at most this size.
+MAX_REVIEW_MESSAGE_CHARS = 3500
 
 
 def minutes_left(remaining: timedelta) -> int:
@@ -104,3 +107,32 @@ def render_result(t: Translator, language: str, attempt_result: AttemptResult) -
 
     lines += ["", t.t(language, "disclaimer_unofficial")]
     return "\n".join(lines)
+
+
+def render_review(t: Translator, language: str, review: DetailedReview) -> list[str]:
+    """Detailed review as a list of messages, each below Telegram's size limit."""
+    header = t.t(language, "review_title", count=len(review.items))
+    if not review.items:
+        return [f"{header}\n\n{t.t(language, 'review_no_mistakes')}"]
+
+    messages: list[str] = []
+    current = header
+    for item in review.items:
+        selected = item.selected_option_text or t.t(language, "quiz_result_no_answer")
+        block = t.t(
+            language,
+            "review_item",
+            position=item.position,
+            question=html.quote(item.question_text),
+            selected=html.quote(selected),
+            correct=html.quote(item.correct_option_text),
+            explanation=html.quote(item.explanation),
+            source=html.quote(item.source_url),
+        )
+        if len(current) + len(block) + 2 > MAX_REVIEW_MESSAGE_CHARS:
+            messages.append(current)
+            current = block
+        else:
+            current = f"{current}\n\n{block}"
+    messages.append(current)
+    return messages

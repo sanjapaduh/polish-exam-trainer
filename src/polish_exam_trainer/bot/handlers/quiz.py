@@ -4,11 +4,12 @@ Progress lives in the database, not in the dialog state, so the quiz survives bo
 and Redis expiry. One message is edited from question to question to keep the chat clean.
 """
 
-from aiogram import F, Router
+from aiogram import Bot, F, Router
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from polish_exam_trainer.bot.handlers.sharing import notify_credited_inviters, send_result_card
 from polish_exam_trainer.bot.helpers import pick_language, registered_user
 from polish_exam_trainer.bot.keyboards import (
     AnswerCallback,
@@ -29,11 +30,17 @@ from polish_exam_trainer.services.quiz import AnswerOutcome, NotEnoughQuestionsE
 
 
 async def send_intro(
-    message: Message, user: User, session: AsyncSession, settings: Settings, translator: Translator
+    message: Message,
+    user: User,
+    bot: Bot,
+    session: AsyncSession,
+    settings: Settings,
+    translator: Translator,
 ) -> None:
     language = pick_language(user, None)
     service = QuizService(session, settings)
     active = await service.get_active_attempt(user)
+    await notify_credited_inviters(bot, service, translator)  # an expired attempt may finish here
     if active is not None:
         remaining = active.deadline_at - service.now()
         text = translator.t(language, "quiz_resume", minutes=minutes_left(remaining))
@@ -48,14 +55,17 @@ async def show_next(
     message: Message,
     attempt: Attempt,
     user: User,
+    bot: Bot,
+    session: AsyncSession,
     service: QuizService,
     translator: Translator,
     *,
     edit: bool,
 ) -> None:
-    """Show the next question, or the result if the attempt is over."""
+    """Show the next question, or the result and the result card if the attempt is over."""
     language = pick_language(user, None)
     view = await service.next_question(attempt, language)
+    result = None
     if view is not None:
         text = render_question(translator, language, view)
         markup = answer_keyboard(view.answer_id)
@@ -69,10 +79,16 @@ async def show_next(
     else:
         await message.answer(text, reply_markup=markup)
 
+    if result is not None:
+        await send_result_card(message, bot, session, attempt, result, user, translator)
+    await notify_credited_inviters(bot, service, translator)
+
 
 async def begin(
     message: Message,
     user: User,
+    bot: Bot,
+    session: AsyncSession,
     service: QuizService,
     translator: Translator,
     *,
@@ -84,11 +100,11 @@ async def begin(
     except NotEnoughQuestionsError:
         await message.answer(translator.t(language, "quiz_not_enough_questions"))
         return
-    await show_next(message, attempt, user, service, translator, edit=False)
+    await show_next(message, attempt, user, bot, session, service, translator, edit=False)
 
 
 async def handle_quiz_command(
-    message: Message, session: AsyncSession, settings: Settings, translator: Translator
+    message: Message, bot: Bot, session: AsyncSession, settings: Settings, translator: Translator
 ) -> None:
     if message.from_user is None:
         return
@@ -96,22 +112,30 @@ async def handle_quiz_command(
     if user is None:
         await message.answer(translator.t(pick_language(None, message.from_user), "need_start"))
         return
-    await send_intro(message, user, session, settings, translator)
+    await send_intro(message, user, bot, session, settings, translator)
 
 
 async def handle_intro_button(
-    callback: CallbackQuery, session: AsyncSession, settings: Settings, translator: Translator
+    callback: CallbackQuery,
+    bot: Bot,
+    session: AsyncSession,
+    settings: Settings,
+    translator: Translator,
 ) -> None:
     user = await registered_user(session, callback.from_user.id)
     if user is None or not isinstance(callback.message, Message):
         await callback.answer(translator.t(pick_language(None, callback.from_user), "need_start"))
         return
     await callback.answer()
-    await send_intro(callback.message, user, session, settings, translator)
+    await send_intro(callback.message, user, bot, session, settings, translator)
 
 
 async def handle_start_button(
-    callback: CallbackQuery, session: AsyncSession, settings: Settings, translator: Translator
+    callback: CallbackQuery,
+    bot: Bot,
+    session: AsyncSession,
+    settings: Settings,
+    translator: Translator,
 ) -> None:
     user = await registered_user(session, callback.from_user.id)
     if user is None or not isinstance(callback.message, Message):
@@ -119,12 +143,13 @@ async def handle_start_button(
         return
     await callback.answer()
     await callback.message.edit_reply_markup(reply_markup=None)
-    await begin(callback.message, user, QuizService(session, settings), translator)
+    await begin(callback.message, user, bot, session, QuizService(session, settings), translator)
 
 
 async def handle_answer(
     callback: CallbackQuery,
     callback_data: AnswerCallback,
+    bot: Bot,
     session: AsyncSession,
     settings: Settings,
     translator: Translator,
@@ -151,7 +176,9 @@ async def handle_answer(
 
     await callback.answer()
     # ACCEPTED shows the next question; TIME_IS_UP shows the result.
-    await show_next(callback.message, reply.attempt, user, service, translator, edit=True)
+    await show_next(
+        callback.message, reply.attempt, user, bot, session, service, translator, edit=True
+    )
 
 
 def create_router() -> Router:
