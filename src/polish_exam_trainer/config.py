@@ -40,3 +40,6 @@ class Settings(BaseSettings):
     min_spare_questions: NonNegativeInt = 2
     # Language of these warnings (admins may not be bot users).
     default_admin_language: Literal["ru", "uk"] = "ru"
+
+    # Stage 4: selling access before stages 6-7 are ready. Off until the owner switches it on.
+    presale_enabled: bool = False
