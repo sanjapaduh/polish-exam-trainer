@@ -7,9 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from polish_exam_trainer.bot.admin_alerts import content_alerts_loop
 from polish_exam_trainer.bot.app import build_dispatcher
+from polish_exam_trainer.bot.errors import notify_startup
 from polish_exam_trainer.bot.factory import create_bot
+from polish_exam_trainer.bot.rate_limit import RedisCounter
 from polish_exam_trainer.bot.storage import create_fsm_storage
-from polish_exam_trainer.config import SAMPLE_CONTENT_DIR, Settings
+from polish_exam_trainer.config import SAMPLE_CONTENT_DIR, Settings, production_problems
 from polish_exam_trainer.db.session import create_engine, create_session_factory
 from polish_exam_trainer.locales.i18n import Translator
 from polish_exam_trainer.services.content import load_questions, sync_questions
@@ -37,6 +39,11 @@ async def sync_content(
 
 async def run() -> None:
     settings = Settings()  # values come from the environment
+    problems = production_problems(settings)
+    if problems:
+        for problem in problems:
+            logger.critical("Refusing to start in production: %s", problem)
+        raise SystemExit(1)
     # Never log message texts or payment data: only our own messages and aiogram's update ids.
     logging.basicConfig(
         level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
@@ -52,7 +59,10 @@ async def run() -> None:
     bot = create_bot(settings)
     try:
         await sync_content(settings, session_factory)
-        dispatcher = build_dispatcher(settings, storage, session_factory)
+        dispatcher = build_dispatcher(
+            settings, storage, session_factory, rate_counter=RedisCounter(storage.redis)
+        )
+        await notify_startup(bot, settings, Translator())
         alerts = asyncio.create_task(
             content_alerts_loop(bot, session_factory, settings, Translator())
         )

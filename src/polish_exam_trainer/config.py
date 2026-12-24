@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import NonNegativeInt, PositiveInt, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
 from polish_exam_trainer.domain.payment_rules import B1_SESSIONS_2027, ExamSchedule
 from polish_exam_trainer.domain.quiz_rules import CITIZENSHIP_RULES, DEV_RULES, QuizRules
@@ -64,6 +65,10 @@ class Settings(BaseSettings):
     schedule_max_age_days: PositiveInt = 30
     # Where buyers get help, shown in /paysupport, e.g. @your_support_account.
     support_contact: str | None = None
+    # Rate limit: at most this many updates per user per window (payments are never limited).
+    rate_limit_updates: PositiveInt = 20
+    rate_limit_window_seconds: PositiveInt = 10
+
     # Bump when /terms changes; acceptance is stored with this version.
     terms_version: str = "2026-12-24"
 
@@ -78,3 +83,22 @@ class Settings(BaseSettings):
         if self.sales_enabled and not self.trainer_enabled:
             raise ValueError("SALES_ENABLED needs TRAINER_ENABLED: use PRESALE_ENABLED before that")
         return self
+
+
+DEFAULT_DATABASE_PASSWORDS = {"bot", "postgres", "password", ""}
+
+
+def production_problems(settings: Settings) -> list[str]:
+    """Reasons the production bot must not start. Empty list: safe to start.
+
+    Development settings (ENVIRONMENT=development) are not checked here.
+    """
+    if settings.environment != "production":
+        return []
+    problems = []
+    if not settings.admin_ids:
+        problems.append("ADMIN_IDS is empty: nobody would receive error and backup alerts")
+    password = make_url(settings.database_url).password or ""
+    if password in DEFAULT_DATABASE_PASSWORDS:
+        problems.append("DATABASE_URL uses a default password: set POSTGRES_PASSWORD")
+    return problems

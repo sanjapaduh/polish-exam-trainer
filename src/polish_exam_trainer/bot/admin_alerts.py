@@ -125,8 +125,20 @@ async def content_alerts_loop(
             await check_content_once(bot, session_factory, settings, translator)
         except Exception:
             logger.exception("Content check failed")
+            await _alert_task_failed(bot, settings, translator, "content check")
         try:
             await run_daily_payment_tasks(bot, session_factory, settings, translator)
         except Exception:
             logger.exception("Daily payment tasks failed")
+            await _alert_task_failed(bot, settings, translator, "payments")
         await asyncio.sleep(CHECK_INTERVAL_SECONDS)
+
+
+async def _alert_task_failed(
+    bot: Bot, settings: Settings, translator: Translator, task: str
+) -> None:
+    text = translator.t(settings.default_admin_language, "admin_task_failed", task=task)
+    try:
+        await send_admin_alert(bot, settings.admin_ids, text)
+    except Exception:
+        logger.exception("Could not alert admins about a failed task")
