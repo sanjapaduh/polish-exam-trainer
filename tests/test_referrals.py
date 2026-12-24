@@ -74,7 +74,7 @@ async def test_invitee_finishing_the_quiz_opens_the_review(session: AsyncSession
     assert bob.invite_credited_at is not None
 
 
-async def test_finishing_by_time_out_also_counts(session: AsyncSession) -> None:
+async def test_time_out_does_not_count_as_a_referral(session: AsyncSession) -> None:
     await add_full_pool(session)
     clock = FakeClock()
     alice = await make_user(session, 1001)
@@ -82,7 +82,9 @@ async def test_finishing_by_time_out_also_counts(session: AsyncSession) -> None:
 
     await finish_by_timeout(quiz(session, clock), bob, clock)
 
-    assert await has_review(session).has_detailed_review(alice) is True
+    assert await has_review(session).has_detailed_review(alice) is False
+    assert bob.invite_credited_at is None
+    assert await referral_events(session) == []
 
 
 async def test_referral_joined_is_recorded_once_with_inviter_source(
@@ -94,8 +96,8 @@ async def test_referral_joined_is_recorded_once_with_inviter_source(
     bob = await invited_by(session, alice, 1002)
     service = quiz(session, clock)
 
-    await finish_by_timeout(service, bob, clock)
-    await finish_by_timeout(service, bob, clock)
+    await finish_by_answering(service, bob)
+    await finish_by_answering(service, bob)
 
     [event] = await referral_events(session)
     assert (event.user_id, event.source) == (alice.id, "facebook_01")
@@ -108,9 +110,9 @@ async def test_service_reports_the_newly_credited_inviter_once(session: AsyncSes
     bob = await invited_by(session, alice, 1002)
 
     first = quiz(session, clock)
-    await finish_by_timeout(first, bob, clock)
+    await finish_by_answering(first, bob)
     second = quiz(session, clock)
-    await finish_by_timeout(second, bob, clock)
+    await finish_by_answering(second, bob)
 
     assert [user.id for user in first.credited_inviters] == [alice.id]
     assert second.credited_inviters == []
@@ -136,7 +138,7 @@ async def test_only_own_invitees_open_the_review(session: AsyncSession) -> None:
     dave = await make_user(session, 1004)
     carol = await invited_by(session, dave, 1003)
 
-    await finish_by_timeout(quiz(session, clock), carol, clock)
+    await finish_by_answering(quiz(session, clock), carol)
 
     assert await has_review(session).has_detailed_review(alice) is False
     assert await has_review(session).has_detailed_review(dave) is True
@@ -152,7 +154,9 @@ async def test_dev_quiz_credits_invite_in_development_without_event(
     bob = await invited_by(session, alice, 1002)
     service = quiz(session, clock, environment="development")
 
-    await finish_by_timeout(service, bob, clock, dev=True)
+    attempt = await service.start_attempt(bob, dev=True)
+    while (view := await service.next_question(attempt, "ru")) is not None:
+        await service.answer(bob, view.answer_id, 0)
 
     access = has_review(session, environment="development")
     assert await access.has_detailed_review(alice) is True
