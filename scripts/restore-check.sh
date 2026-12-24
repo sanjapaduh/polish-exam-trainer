@@ -32,9 +32,14 @@ for table in $tables; do
   fi
 done
 
-live_version="$(q "$live_db" "select version_num from alembic_version")"
-restored_version="$(q "$check_db" "select version_num from alembic_version")"
-if [ "$live_version" != "$restored_version" ]; then
+restored_version="$(q "$check_db" "select version_num from alembic_version" 2>/dev/null || true)"
+if [ -z "$restored_version" ]; then
+  echo "restore-check: FAILED, the backup has no migration version" >&2
+  exit 1
+fi
+# On a fresh server (moving to a new host) the live database is still empty: nothing to compare.
+live_version="$(q "$live_db" "select version_num from alembic_version" 2>/dev/null || true)"
+if [ -n "$live_version" ] && [ "$live_version" != "$restored_version" ]; then
   echo "restore-check: FAILED, migration $restored_version in backup, $live_version live" >&2
   exit 1
 fi

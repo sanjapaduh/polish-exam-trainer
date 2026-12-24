@@ -1,4 +1,6 @@
 # Production on the server: docker compose -f docker-compose.prod.yml up -d --build
+# Works on amd64 and arm64 (Oracle Ampere A1). No ports are published: only SSH is open,
+# the bot uses long polling, Postgres and Redis are reachable only inside this network.
 # Settings come from the server's .env (production bot token, strong POSTGRES_PASSWORD).
 # Step-by-step guide: docs/deploy.md
 x-logging: &logging
@@ -17,8 +19,11 @@ services:
       DATABASE_URL: postgresql+asyncpg://bot:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/bot
       REDIS_URL: redis://redis:6379/0
       QUESTIONS_DIR: /app/questions
+      # The bot only reads the offsite-copy mark here (presale guard, admin warning).
+      BACKUP_DIR: /backups
     volumes:
       - ./questions:/app/questions:ro
+      - ./backups:/backups:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -56,9 +61,12 @@ services:
     restart: always
     logging: *logging
 
-  # Daily pg_dump at BACKUP_HOUR (UTC), each copy checked by a test restore, kept 14 days.
+  # Daily pg_dump at BACKUP_HOUR (UTC), each copy checked by a test restore, encrypted with
+  # BACKUP_AGE_RECIPIENT for the owner's computer, kept 14 days.
   backup:
-    image: postgres:17-alpine
+    build:
+      context: .
+      dockerfile: backup.Dockerfile
     env_file: .env
     environment:
       PGHOST: postgres
