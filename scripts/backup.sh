@@ -6,7 +6,9 @@ set -eu
 
 BACKUP_DIR="${BACKUP_DIR:-/backups}"
 KEEP_DAYS="${BACKUP_KEEP_DAYS:-14}"
-stamp="$(date -u +%Y%m%d-%H%M%S)"
+now="$(date -u +%s)"
+stamp="$(date -u -d "@$now" +%Y%m%d-%H%M%S)"
+taken_at="$(date -u -d "@$now" +%Y-%m-%dT%H:%M:%SZ)"
 file="$BACKUP_DIR/bot-$stamp.dump"
 
 mkdir -p "$BACKUP_DIR"
@@ -25,6 +27,25 @@ if [ -n "${BACKUP_AGE_RECIPIENT:-}" ]; then
   echo "backup: encrypted copy $file.age"
 else
   echo "backup: BACKUP_AGE_RECIPIENT is not set, no encrypted copy for offsite download" >&2
+fi
+
+# External storage (rclone remote, e.g. "ovh:polish-exam-backups"): only the encrypted copy
+# leaves the server. After a successful upload the mark tells the bot that sales may run.
+if [ -n "${BACKUP_RCLONE_REMOTE:-}" ] && [ -f "$file.age" ]; then
+  name="$(basename "$file.age")"
+  rclone copyto "$file.age" "$BACKUP_RCLONE_REMOTE/$name"
+  # Make sure it is really there, with the same size.
+  local_size="$(wc -c < "$file.age" | tr -d ' ')"
+  remote_size="$(rclone lsf --format s "$BACKUP_RCLONE_REMOTE/$name" | tr -d ' ')"
+  if [ "$local_size" != "$remote_size" ]; then
+    echo "backup: FAILED, external copy size $remote_size, expected $local_size" >&2
+    exit 1
+  fi
+  echo "$taken_at" > "$BACKUP_DIR/EXTERNAL_COPIED_AT"
+  echo "backup: external copy $BACKUP_RCLONE_REMOTE/$name"
+  rclone delete --min-age "${BACKUP_REMOTE_KEEP_DAYS:-30}d" --include 'bot-*.dump.age' "$BACKUP_RCLONE_REMOTE"
+elif [ -z "${BACKUP_RCLONE_REMOTE:-}" ]; then
+  echo "backup: BACKUP_RCLONE_REMOTE is not set, no external copy (new sales stay closed)" >&2
 fi
 
 # Keep only the last KEEP_DAYS days (plain and encrypted).

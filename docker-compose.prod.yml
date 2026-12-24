@@ -75,10 +75,13 @@ services:
       PGDATABASE: bot
       BACKUP_DIR: /backups
       BACKUP_KEEP_DAYS: "14"
+      # rclone settings for external storage live in ./rclone/rclone.conf (not in git).
+      RCLONE_CONFIG: /config/rclone/rclone.conf
       BACKUP_HOUR: "3"
     volumes:
       - ./scripts:/scripts:ro
       - ./backups:/backups
+      - ./rclone:/config/rclone:ro
     entrypoint: ["/bin/sh", "/scripts/backup-loop.sh"]
     depends_on:
       postgres:

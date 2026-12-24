@@ -29,3 +29,6 @@ Thumbs.db
 
 # Database backups (server only)
 /backups/
+
+# rclone settings with storage credentials (server only)
+/rclone/
