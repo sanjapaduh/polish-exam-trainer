@@ -20,12 +20,17 @@ class ReferralService:
         self._clock = clock
         self._events = EventRepository(session)
 
-    async def credit_invite(self, invitee: User, attempt: Attempt) -> User | None:
+    async def credit_invite(
+        self, invitee: User, attempt: Attempt, *, completed: bool
+    ) -> User | None:
         """Return the inviter if this finish credited them just now. The caller commits.
 
-        Only the first finished quiz counts. The short dev quiz counts only in development,
-        so the unlock can be tried without 35 reviewed questions; it never writes analytics.
+        Only the first quiz with every question answered counts; a time-out does not.
+        The short dev quiz counts only in development, so the unlock can be tried without
+        35 reviewed questions; it never writes analytics.
         """
+        if not completed:
+            return None
         if invitee.referred_by_id is None or invitee.invite_credited_at is not None:
             return None
         if attempt.is_dev and self._settings.environment != "development":

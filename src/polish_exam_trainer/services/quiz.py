@@ -302,12 +302,12 @@ class QuizService:
         attempt.passed = quiz_result.passed
         attempt.finished_at = finished_at or self._clock()
         user = await self._session.get_one(User, attempt.user_id)
+        # Every question answered: finished. Closed by the timer with gaps: expired.
+        completed = await self._count_answers(attempt, unanswered_only=True) == 0
         if not attempt.is_dev:
-            # Every question answered: finished. Closed by the timer with gaps: expired.
-            unanswered = await self._count_answers(attempt, unanswered_only=True)
-            event = "quiz_expired" if unanswered else "quiz_finished"
+            event = "quiz_finished" if completed else "quiz_expired"
             await self._events.add(event, user_id=user.id, source=user.source)
-        inviter = await self._referrals.credit_invite(user, attempt)
+        inviter = await self._referrals.credit_invite(user, attempt, completed=completed)
         if inviter is not None:
             self.credited_inviters.append(inviter)
         await self._session.commit()
