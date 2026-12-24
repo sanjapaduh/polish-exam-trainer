@@ -1,11 +1,13 @@
 """Application settings, read from environment variables (and `.env` locally)."""
 
+from datetime import date
 from pathlib import Path
 from typing import Literal
 
-from pydantic import NonNegativeInt, PositiveInt, SecretStr
+from pydantic import NonNegativeInt, PositiveInt, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from polish_exam_trainer.domain.payment_rules import B1_SESSIONS_2027, ExamSchedule
 from polish_exam_trainer.domain.quiz_rules import CITIZENSHIP_RULES, DEV_RULES, QuizRules
 
 # Sample questions shipped with the repository (always drafts).
@@ -41,5 +43,28 @@ class Settings(BaseSettings):
     # Language of these warnings (admins may not be bot users).
     default_admin_language: Literal["ru", "uk"] = "ru"
 
-    # Stage 4: selling access before stages 6-7 are ready. Off until the owner switches it on.
+    # --- Paid access (Telegram Stars). Every switch is off until the owner turns it on. ---
+    # Presale: selling before the trainer (stages 6-7) is ready, with a start date and refunds.
     presale_enabled: bool = False
+    # Regular sale: only once the trainer works.
+    sales_enabled: bool = False
+    trainer_enabled: bool = False
+    price_stars: PositiveInt = 500
+    presale_start_date: date = date(2027, 2, 1)
+    presale_limit: PositiveInt = 20
+    # Refunds on request until max(payment, presale start) + this many days.
+    refund_window_days: NonNegativeInt = 14
+    # Sessions closer than this are not offered.
+    min_days_before_session: NonNegativeInt = 14
+    # JSON in the environment; dates come with their source and the day they were checked.
+    exam_schedule: ExamSchedule = B1_SESSIONS_2027
+    # Remind admins to re-check the dates when they are older than this.
+    schedule_max_age_days: PositiveInt = 30
+    # Bump when /terms changes; acceptance is stored with this version.
+    terms_version: str = "2026-12-24"
+
+    @model_validator(mode="after")
+    def sale_needs_trainer(self) -> "Settings":
+        if self.sales_enabled and not self.trainer_enabled:
+            raise ValueError("SALES_ENABLED needs TRAINER_ENABLED: use PRESALE_ENABLED before that")
+        return self

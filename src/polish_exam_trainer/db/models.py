@@ -23,6 +23,9 @@ class User(Base):
     exam_date: Mapped[date | None]
     # Set once, when this invited user first finishes the quiz and the inviter gets credit.
     invite_credited_at: Mapped[datetime | None]
+    # Purchase terms (/terms) accepted before paying, and which version of them.
+    terms_accepted_at: Mapped[datetime | None]
+    terms_version: Mapped[str | None] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
@@ -109,3 +112,40 @@ class Answer(Base):
     selected_option: Mapped[int | None]
     is_correct: Mapped[bool | None]
     answered_at: Mapped[datetime | None]
+
+
+class PurchaseStatus(StrEnum):
+    PAID = "paid"
+    REFUNDED = "refunded"
+
+
+class Purchase(Base):
+    """One Telegram Stars payment for access to the B1 trainer.
+
+    Kept after /delete_me without the link to the profile (user_id = NULL): Telegram needs
+    telegram_user_id and the charge id for a refund, and accounting needs the record.
+    """
+
+    __tablename__ = "purchases"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    telegram_user_id: Mapped[int] = mapped_column(BigInteger)
+    product: Mapped[str] = mapped_column(String(32))
+    amount_stars: Mapped[int]
+    telegram_payment_charge_id: Mapped[str] = mapped_column(String(255), unique=True)
+    invoice_payload: Mapped[str] = mapped_column(String(128))
+    is_presale: Mapped[bool]
+    session_code: Mapped[str] = mapped_column(String(16))
+    access_until: Mapped[datetime]
+    transfers_used: Mapped[int] = mapped_column(default=0)
+    status: Mapped[PurchaseStatus] = mapped_column(
+        Enum(PurchaseStatus, native_enum=False, length=16, values_callable=_enum_values),
+        default=PurchaseStatus.PAID,
+    )
+    paid_at: Mapped[datetime]
+    refunded_at: Mapped[datetime | None]
+    # user | admin | auto_presale | over_limit | telegram
+    refund_reason: Mapped[str | None] = mapped_column(String(32))
