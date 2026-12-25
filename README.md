@@ -11,6 +11,18 @@ Interface languages: Russian and Ukrainian. B1 tasks are always in Polish.
 
 > Status: stage 5 of 7, ready to deploy (selling is switched off). The bot is not public yet.
 
+## Screenshots
+
+<!-- TODO (owner): replace the three placeholder images in docs/screenshots/ with real
+     screenshots, same file names:
+     quiz.png        - a quiz question with the A-D buttons
+     result-card.png - the result card (1080x1350) as it looks in the chat
+     menu.png        - the "/" command menu in Telegram -->
+
+| Quiz | Result card | "/" menu |
+|---|---|---|
+| ![A quiz question with A-D buttons](docs/screenshots/quiz.png) | ![The result card in the chat](docs/screenshots/result-card.png) | ![The command menu](docs/screenshots/menu.png) |
+
 ## Quick start
 
 Requirements: Docker with Docker Compose, and a bot token from [@BotFather](https://t.me/BotFather).
@@ -23,10 +35,23 @@ docker compose up --build
 This starts PostgreSQL, Redis and the bot. On start the bot applies database migrations and loads
 questions into the database. Open your bot in Telegram and send `/start`.
 
-The "/" menu is set by the bot at start from one list (`bot/commands.py`): for everyone `/start`,
-`/quiz`, `/waitlist`, `/unsubscribe`, `/terms`, `/paysupport`, `/delete_me`; admins also see `/stats`,
-`/purchases`, `/refund`. Also available: `/review`, `/buy`, `/transfer`. In development mode also `/dev_quiz` and
-`/dev_card [0-35]` (a sample result card with the share button, to test sharing without questions).
+The "/" menu is set by the bot at every start from one list (`bot/commands.py`), in Russian and
+Ukrainian:
+
+| Shown | Commands |
+|---|---|
+| always | `/start`, `/quiz`, `/review`, `/language`, `/waitlist`, `/unsubscribe`, `/help`, `/terms`, `/paysupport`, `/delete_me` |
+| with `PRIVACY_POLICY_URL` | `/privacy` |
+| with `PRESALE_ENABLED=true` | `/buy`, `/transfer` |
+| admins (`ADMIN_IDS`) also | `/stats`, `/purchases`, `/refund` |
+
+Every handler works whatever the menu shows; admin handlers check the user ID themselves.
+`/language` switches between Russian and Ukrainian at any time without losing progress.
+In development mode there are also `/dev_quiz` and `/dev_card [0-35]` (a sample result card with
+the share button, to test sharing without questions).
+
+In production the bot takes no new users until `PRIVACY_POLICY_URL` is set: newcomers see
+"the bot opens soon" and nothing about them is stored.
 
 Admins (`ADMIN_IDS`) get a message at start and once a day if a reviewed question expires within
 14 days or a section has fewer than 2 spare reviewed questions.
@@ -87,8 +112,15 @@ A separate production bot runs from `docker-compose.prod.yml` (amd64 and arm64) 
 backups, each checked by a test restore and encrypted with the owner's `age` key; a Windows Task
 Scheduler job downloads them daily and warns after 3 days without a fresh copy. Guides: launch on
 Oracle Cloud Always Free [docs/deploy.md](docs/deploy.md), moving servers [docs/migrate.md](docs/migrate.md),
-server options [docs/servers.md](docs/servers.md). Presale cannot be enabled in production without a
-fresh offsite copy. The bot refuses to start in production
+server options [docs/servers.md](docs/servers.md).
+
+**Backups guard sales, not the bot.** New sales (presale or regular) are open only while there is a
+copy from the last 3 days both on the owner's computer and in external storage. Without them the
+bot keeps running: the quiz, buyers' access, refunds, `/paysupport` and `/delete_me` work; only the
+buy buttons disappear and payments are declined, and admins get a message. Sales reopen by
+themselves when fresh copies arrive.
+
+The bot refuses to start in production
 without `ADMIN_IDS` or with the default database password. Admins get a message at every start, on
 handler errors (no user text) and when a backup fails; `/stats` shows the funnel by traffic source.
 Each user is limited to 20 actions per 10 seconds (payments are never limited).
