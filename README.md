@@ -13,15 +13,11 @@ Interface languages: Russian and Ukrainian. B1 tasks are always in Polish.
 
 ## Screenshots
 
-<!-- TODO (owner): replace the three placeholder images in docs/screenshots/ with real
-     screenshots, same file names:
-     quiz.png        - a quiz question with the A-D buttons
-     result-card.png - the result card (1080x1350) as it looks in the chat
-     menu.png        - the "/" command menu in Telegram -->
-
-| Quiz | Result card | "/" menu |
+| Quiz | Result card | Commands |
 |---|---|---|
-| ![A quiz question with A-D buttons](docs/screenshots/quiz.png) | ![The result card in the chat](docs/screenshots/result-card.png) | ![The command menu](docs/screenshots/menu.png) |
+| <img src="docs/screenshots/quiz.png" width="260" alt="A quiz question with A-D answer buttons"> | <img src="docs/screenshots/result-card.png" width="260" alt="The shareable result card with a bar per section"> | <img src="docs/screenshots/menu.png" width="260" alt="The list of bot commands shown by /help"> |
+
+Screenshots are from a development build; the full quiz has 35 questions.
 
 ## Quick start
 
