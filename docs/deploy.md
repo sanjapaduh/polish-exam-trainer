@@ -6,6 +6,9 @@
 регион **Germany Central (Frankfurt)**. Перед предпродажей переезжаем на OVHcloud VPS-1:
 [migrate.md](migrate.md).
 
+Если A1 во Франкфурте нет («Out of host capacity»), временно подойдёт **VM.Standard.E2.1.Micro**
+для малой нагрузки: шаги те же, отличия в [разделе 17](#17-временный-вариант-e21micro-x86-1-гб).
+
 > **Бесплатный сервер могут забрать в любой момент.** Поэтому копии базы каждый день
 > уходят на ваш компьютер (шаг 13). Для продаж нужна ещё копия во внешнем хранилище (шаг 13в):
 > без обеих свежих копий бот работает, но новые продажи закрыты.
@@ -377,3 +380,127 @@ docker compose -f docker-compose.prod.yml start bot
 | Машина в статусе Stopped в консоли Oracle | Её остановил Oracle (простой). Нажмите **Start**; если не выходит, переезжайте |
 | Пришло «Бот запущен», хотя вы ничего не делали | Перезагрузка после обновлений (ночью) или падение. Смотрите логи |
 | Уведомление «No fresh database copy» на компьютере | `Get-Content $HOME\PolishExamBackups\pull.log -Tail 20`, проверьте, что сервер жив |
+
+## 17. Временный вариант: E2.1.Micro (x86, 1 ГБ)
+
+Только для малой нагрузки, пока нет A1. Замер (20 одновременных тестов и копия): память
+хватает (пик ~300 МБ из 720 МБ лимитов), но процессор на грани: 1/8 OCPU = 0,25 CPU на весь
+сервер, по документации Oracle E2.1.Micro
+[не может временно брать больше](https://docs.oracle.com/en-us/iaas/Content/Compute/References/burstable-instances.htm).
+Бот сам напишет админам, если 95% нажатий за 10 минут дольше 2 секунд: это сигнал переезжать
+(раздел 18).
+
+Шаги 0–16 те же, кроме этих:
+
+**Шаг 3, создание.** Image: **Canonical Ubuntu 24.04** (x86_64). Shape: **Change shape** →
+**Virtual machine** → **Specialty and previous generation** → **VM.Standard.E2.1.Micro**,
+отметка **Always Free-eligible**.
+
+**После шага 4: swap 2 ГБ.** Защищает систему, если памяти не хватит на миг. Контейнерам swap
+не даётся (лимиты в `docker-compose.micro.yml`), чтобы бот не «тормозил на диске» незаметно.
+
+```bash
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swappiness.conf
+sudo sysctl --system
+free -h      # строка Swap: 2.0Gi
+```
+
+**Образы на сервере не собираем**, только готовые для linux/amd64 (сборка на 1 ГБ и 0,25 CPU
+идёт очень долго и может упасть по памяти):
+
+1. GitHub → репозиторий → **Actions** → **Images** → **Run workflow**, platforms
+   `linux/amd64` → дождаться зелёной галочки.
+2. Запомните первые 7 символов коммита (видно в запуске), например `e155eb3`.
+3. Если на сервере `docker pull` пишет `denied`, пакет закрыт: войдите на сервере
+   `docker login ghcr.io -u <ваш логин GitHub>` с токеном, у которого только право
+   `read:packages`. Токен создаёте и вводите вы сами, никому его не пересылайте.
+
+**Шаг 9, `.env`.** Всё как там, плюс две строки (тег из пункта 2):
+
+```
+BOT_IMAGE=ghcr.io/sanjapaduh/polish-exam-trainer-bot:<7 символов коммита>
+BACKUP_IMAGE=ghcr.io/sanjapaduh/polish-exam-trainer-backup:<7 символов коммита>
+```
+
+`CARD_RENDER_LIMIT=1` (одна картинка результата за раз) уже задан в `docker-compose.micro.yml`.
+
+**Шаг 11 и все команды дальше: оба файла и без `--build`.** Удобно завести сокращение:
+
+```bash
+echo "alias dc='docker compose -f docker-compose.prod.yml -f docker-compose.micro.yml'" >> ~/.bashrc
+source ~/.bashrc
+dc pull
+dc up -d --no-build
+dc ps
+dc logs -f bot      # выход: Ctrl+C
+```
+
+Лимиты памяти (из замера, сумма 720 МБ, ~300 МБ остаётся системе): бот 256 МБ, PostgreSQL
+320 МБ, Redis 48 МБ, копия 96 МБ. Лимитов процессора по контейнерам нет: машина сама даёт
+0,25 CPU на всех, а деление между контейнерами в замере приводило к таймаутам Redis.
+
+**Шаг 14, обновление:** снова **Actions → Images → Run workflow**, затем на сервере
+
+```bash
+cd ~/polish-exam-trainer
+git pull
+nano .env           # новый тег в BOT_IMAGE и BACKUP_IMAGE
+dc pull
+dc up -d --no-build
+```
+
+### 17а. Проверка после установки
+
+Выполните по очереди и пришлите вывод (в нём нет секретов):
+
+```bash
+lscpu | grep -E 'Model name|^CPU\(s\)'     # процессор: AMD EPYC 7551, 7742 или 7J13
+free -h; swapon --show                      # память около 1 ГБ, swap 2 ГБ
+docker stats --no-stream                    # память каждого контейнера
+```
+
+Перезапуск после падения. `docker kill` для проверки не подходит: Docker считает его ручной
+остановкой и не перезапускает. Падение изображает `kill -9` процесса с хоста:
+
+```bash
+sudo kill -9 "$(docker inspect -f '{{.State.Pid}}' "$(dc ps -q bot)")"
+sleep 10
+dc ps bot                                                   # снова Up
+docker inspect -f 'restarts={{.RestartCount}}' "$(dc ps -q bot)"   # restarts=1
+```
+
+Админам придёт «Бот запущен». Начатый тест продолжится с того же вопроса (прогресс в базе).
+
+Копия и проверка восстановления:
+
+```bash
+time dc run --rm --entrypoint sh backup /scripts/backup.sh     # в конце «restore-check: OK», время
+```
+
+## 18. Переезд с Micro на A1 или OVH
+
+Делается по [migrate.md](migrate.md) так же, как любой переезд: новый сервер готовят, пока
+старый работает, бот одновременно запущен только на одном. Отличия:
+
+1. **Новый сервер** настраивайте по шагам 0–13в этой инструкции **без раздела 17**: без
+   `docker-compose.micro.yml`, без swap-шага (на A1 и OVH памяти хватает), образ можно
+   собирать на месте (`--build`), A1 это ARM64.
+2. **В `.env` нового сервера** строки `BOT_IMAGE` и `BACKUP_IMAGE` не нужны. Остальное
+   перенесите как есть, пароль базы можно взять новый.
+3. **На старом (Micro)** в шагах 2–3 migrate.md используйте оба файла:
+
+   ```bash
+   dc stop bot
+   dc run --rm --entrypoint sh backup /scripts/backup.sh      # последняя копия, «restore-check: OK»
+   ```
+
+4. Дальше migrate.md с шага 4: перенести копию, восстановить, проверить, запустить.
+   Копия переносится между x86 и ARM без изменений (это `pg_dump`, а не файлы базы).
+5. Когда новый бот ответил и прошла первая копия, на Micro: `dc down` и удалить машину в
+   консоли Oracle (migrate.md, шаг 9). Задачу Планировщика на компьютере переключите на новый
+   адрес (migrate.md, шаг 8).

@@ -6,7 +6,9 @@
 #
 # Images are built elsewhere (CI or your computer) for linux/amd64 and pulled here:
 # BOT_IMAGE and BACKUP_IMAGE in .env. About 300 MB of the 1 GB stay for the system.
-# Limits add up to 720 MB and 0.125 CPU (1/8 of the machine).
+# Memory limits add up to 720 MB (measured peak under 20 users with a backup: ~300 MB).
+# No CPU limits per service: the machine itself gives 1/8 OCPU (0.25 CPU) to all of them,
+# and splitting it made Redis time out under load.
 # The A1 and OVH setup does not use this file.
 services:
   bot:
@@ -14,7 +16,8 @@ services:
     pull_policy: missing
     mem_limit: 256m
     memswap_limit: ${BOT_MEMSWAP:-256m}
-    cpus: 0.055
+    environment:
+      CARD_RENDER_LIMIT: "1"  # one result card at a time (memory)
 
   postgres:
     # Small buffers and few connections: the bot needs at most ~15 (SQLAlchemy pool).
@@ -34,18 +37,15 @@ services:
       - wal_buffers=1MB
     mem_limit: 320m
     memswap_limit: ${PG_MEMSWAP:-320m}
-    cpus: 0.05
 
   redis:
     # Dialog state and rate-limit counters only: tiny. noeviction keeps dialogs intact.
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "32mb", "--maxmemory-policy", "noeviction"]
     mem_limit: 48m
     memswap_limit: ${REDIS_MEMSWAP:-48m}
-    cpus: 0.01  # Docker's minimum
 
   backup:
     image: ${BACKUP_IMAGE:?set BACKUP_IMAGE, a prebuilt linux/amd64 backup image}
     pull_policy: missing
     mem_limit: 96m
     memswap_limit: ${BACKUP_MEMSWAP:-96m}
-    cpus: 0.01
