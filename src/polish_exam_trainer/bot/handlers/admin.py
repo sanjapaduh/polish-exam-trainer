@@ -11,10 +11,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from polish_exam_trainer.config import Settings
 from polish_exam_trainer.locales.i18n import Translator
 from polish_exam_trainer.services.stats import FunnelRow, StatsService, total
+from polish_exam_trainer.services.waitlist import HARDEST_CHOICES, WaitlistService
 
 
 def percent(part: int, whole: int) -> str:
     return f"{round(100 * part / whole)}%" if whole else "–"
+
+
+def render_hardest(t: Translator, language: str, counts: dict[str, int]) -> str:
+    """What waiting-list subscribers find hardest on B1 (the optional question)."""
+    lines = [t.t(language, "stats_hardest_title")]
+    for choice in (*HARDEST_CHOICES, "unanswered"):
+        lines.append(f"{t.t(language, f'hardest_{choice}')}: {counts.get(choice, 0)}")
+    return "\n".join(lines)
 
 
 def render_stats(t: Translator, language: str, rows: list[FunnelRow], days: int | None) -> str:
@@ -52,8 +61,13 @@ async def handle_stats(
     if message.from_user is None or message.from_user.id not in settings.admin_ids:
         return
     days = int(command.args) if command.args and command.args.strip().isdigit() else None
+    language = settings.default_admin_language
     rows = await StatsService(session, clock=clock).funnel(days=days)
-    await message.answer(render_stats(translator, settings.default_admin_language, rows, days))
+    text = render_stats(translator, language, rows, days)
+    hardest = await WaitlistService(session, clock=clock).hardest_counts()
+    if hardest:  # only when someone is subscribed now
+        text += "\n\n" + render_hardest(translator, language, hardest)
+    await message.answer(text)
 
 
 def create_router() -> Router:

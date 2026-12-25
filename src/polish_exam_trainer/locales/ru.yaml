@@ -190,6 +190,7 @@ waitlist_button: "🔔 Сообщить о старте"
 waitlist_leave_button: "Не сообщать о старте"
 waitlist_consent: |-
   Мы пришлём одно сообщение, когда откроется продажа тренажёра B1. Это отдельное согласие: без него бот вам не напишет.
+  После подписки мы зададим один необязательный вопрос: что для вас самое трудное на B1. Ответ хранится, пока вы подписаны.
   Отписаться можно в любой момент командой /unsubscribe.
 waitlist_join_button: "Да, сообщить мне"
 waitlist_joined: "Готово! Сообщим, когда продажа откроется. Отписаться: /unsubscribe"
@@ -267,3 +268,16 @@ admin_grant_done: "Доступ к тренажёру для {telegram_id} до 
 admin_grant_unknown: "Пользователь {telegram_id} не найден: сначала он должен нажать /start и дать согласие."
 admin_revoke_done: "Доступ к тренажёру для {telegram_id} отозван."
 admin_revoke_none: "У {telegram_id} не было выданного доступа."
+
+# --- waiting list: optional question ---
+waitlist_hardest_question: "Один необязательный вопрос: что для вас самое трудное на B1?"
+hardest_reading: "Чтение"
+hardest_grammar: "Грамматика"
+hardest_writing: "Письмо"
+hardest_listening: "Аудирование"
+hardest_speaking: "Разговор"
+hardest_skip: "Пропустить"
+hardest_unanswered: "Без ответа"
+waitlist_hardest_thanks: "Спасибо! Ответ хранится, пока вы подписаны, и удаляется по /unsubscribe или /delete_me."
+waitlist_hardest_skipped: "Хорошо, без ответа."
+stats_hardest_title: "<b>Самое трудное на B1</b> (подписчики списка ожидания)"

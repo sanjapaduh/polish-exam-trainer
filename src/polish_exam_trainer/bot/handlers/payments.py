@@ -26,7 +26,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from polish_exam_trainer.bot.helpers import pick_language, registered_user
-from polish_exam_trainer.bot.keyboards import OfferCallback, WaitlistCallback
+from polish_exam_trainer.bot.keyboards import HardestCallback, OfferCallback, WaitlistCallback
 from polish_exam_trainer.config import Settings
 from polish_exam_trainer.db.models import Purchase, PurchaseStatus, User
 from polish_exam_trainer.domain.payment_rules import (
@@ -46,7 +46,7 @@ from polish_exam_trainer.services.payments import (
     SaleMode,
     build_payload,
 )
-from polish_exam_trainer.services.waitlist import WaitlistService
+from polish_exam_trainer.services.waitlist import HARDEST_CHOICES, WaitlistService
 
 logger = logging.getLogger(__name__)
 
@@ -475,11 +475,52 @@ async def handle_waitlist_button(
             translator.t(language, "waitlist_consent"), reply_markup=builder.as_markup()
         )
     elif callback_data.action == "join":
-        await waitlist.join(user)
+        joined = await waitlist.join(user)
         await callback.message.edit_text(translator.t(language, "waitlist_joined"))
+        if joined:
+            await ask_hardest(callback.message, language, translator)
     elif callback_data.action == "leave":
         await waitlist.leave(user)
         await callback.message.edit_text(translator.t(language, "waitlist_left"))
+
+
+def hardest_keyboard(translator: Translator, language: str) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for choice in (*HARDEST_CHOICES, "skip"):
+        builder.button(
+            text=translator.t(language, f"hardest_{choice}"),
+            callback_data=HardestCallback(choice=choice),
+        )
+    builder.adjust(2, 2, 1, 1)
+    return builder.as_markup()
+
+
+async def ask_hardest(message: Message, language: str, translator: Translator) -> None:
+    """One optional question right after joining; the answer stays only while subscribed."""
+    await message.answer(
+        translator.t(language, "waitlist_hardest_question"),
+        reply_markup=hardest_keyboard(translator, language),
+    )
+
+
+async def handle_hardest_button(
+    callback: CallbackQuery,
+    callback_data: HardestCallback,
+    session: AsyncSession,
+    translator: Translator,
+    clock: Clock,
+) -> None:
+    user = await registered_user(session, callback.from_user.id)
+    await callback.answer()
+    if user is None or not isinstance(callback.message, Message):
+        return
+    language = pick_language(user, None)
+    if callback_data.choice == "skip":
+        await callback.message.edit_text(translator.t(language, "waitlist_hardest_skipped"))
+        return
+    saved = await WaitlistService(session, clock=clock).save_hardest(user, callback_data.choice)
+    key = "waitlist_hardest_thanks" if saved else "waitlist_not_joined"
+    await callback.message.edit_text(translator.t(language, key))
 
 
 async def handle_waitlist_command(
@@ -593,4 +634,5 @@ def create_router() -> Router:
     router.callback_query.register(handle_accept_terms, AcceptTermsCallback.filter())
     router.callback_query.register(handle_refund_button, RefundCallback.filter())
     router.callback_query.register(handle_waitlist_button, WaitlistCallback.filter())
+    router.callback_query.register(handle_hardest_button, HardestCallback.filter())
     return router

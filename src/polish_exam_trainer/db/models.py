@@ -28,6 +28,8 @@ class User(Base):
     terms_version: Mapped[str | None] = mapped_column(String(32))
     # Separate consent to one message when the B1 trainer goes on sale. Empty = not subscribed.
     waitlist_joined_at: Mapped[datetime | None]
+    # Optional answer to "what is hardest on B1?", kept only while subscribed.
+    waitlist_hardest: Mapped[str | None] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 

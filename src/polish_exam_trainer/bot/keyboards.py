@@ -35,6 +35,12 @@ class WaitlistCallback(CallbackData, prefix="wait"):
     action: str  # "ask" explains and asks for consent, "join", "leave"
 
 
+class HardestCallback(CallbackData, prefix="hard"):
+    """The optional question after joining the waiting list."""
+
+    choice: str  # one of HARDEST_CHOICES or "skip"
+
+
 class AnswerCallback(CallbackData, prefix="ans"):
     answer_id: int
     option: int
