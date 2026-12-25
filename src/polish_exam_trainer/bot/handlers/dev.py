@@ -1,7 +1,5 @@
 """Commands that exist only with ENVIRONMENT=development. Never registered in production."""
 
-import asyncio
-
 from aiogram import Bot, Router
 from aiogram.filters import Command, CommandObject
 from aiogram.types import BufferedInputFile, Message
@@ -15,7 +13,7 @@ from polish_exam_trainer.config import Settings
 from polish_exam_trainer.domain.quiz_rules import sample_scores, score_quiz
 from polish_exam_trainer.locales.i18n import Translator
 from polish_exam_trainer.services.quiz import QuizService
-from polish_exam_trainer.services.result_card import card_texts, render_result_card
+from polish_exam_trainer.services.result_card import CardRenderer, card_texts
 
 DEFAULT_SAMPLE_TOTAL = 24
 
@@ -41,6 +39,7 @@ async def handle_dev_card(
     session: AsyncSession,
     settings: Settings,
     translator: Translator,
+    card_renderer: CardRenderer,
 ) -> None:
     """Result card with sample scores and the share button, to try sharing without questions."""
     if message.from_user is None:
@@ -61,7 +60,7 @@ async def handle_dev_card(
 
     result = score_quiz(rules, scores)
     texts = card_texts(translator, language, result, await bot_username(bot))
-    png = await asyncio.to_thread(render_result_card, result, texts)
+    png = await card_renderer.render(result, texts)
     caption = (
         f"{translator.t(language, 'draft_label')}\n\n{await share_caption(bot, user, translator)}"
     )

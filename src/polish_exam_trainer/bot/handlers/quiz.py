@@ -31,6 +31,7 @@ from polish_exam_trainer.config import Settings
 from polish_exam_trainer.db.models import Attempt, User
 from polish_exam_trainer.locales.i18n import Translator
 from polish_exam_trainer.services.quiz import AnswerOutcome, NotEnoughQuestionsError, QuizService
+from polish_exam_trainer.services.result_card import CardRenderer
 
 
 async def send_intro(
@@ -65,6 +66,7 @@ async def show_next(
     translator: Translator,
     *,
     edit: bool,
+    card_renderer: CardRenderer | None = None,
 ) -> None:
     """Show the next question, or the result and the result card if the attempt is over."""
     language = pick_language(user, None)
@@ -84,8 +86,12 @@ async def show_next(
         await message.answer(text, reply_markup=markup)
 
     if result is not None:
-        await send_result_card(message, bot, session, attempt, result, user, translator)
+        # Texts first, the card last: it may wait in the drawing queue.
         await send_review(message, user, bot, session, service.settings, translator)
+        if card_renderer is not None:  # None only where a quiz cannot end (its first question)
+            await send_result_card(
+                message, bot, session, attempt, result, user, translator, card_renderer
+            )
     await notify_credited_inviters(bot, service, translator)
 
 
@@ -158,6 +164,7 @@ async def handle_answer(
     session: AsyncSession,
     settings: Settings,
     translator: Translator,
+    card_renderer: CardRenderer,
 ) -> None:
     user = await registered_user(session, callback.from_user.id)
     if user is None or not isinstance(callback.message, Message):
@@ -182,7 +189,15 @@ async def handle_answer(
     await callback.answer()
     # ACCEPTED shows the next question; TIME_IS_UP shows the result.
     await show_next(
-        callback.message, reply.attempt, user, bot, session, service, translator, edit=True
+        callback.message,
+        reply.attempt,
+        user,
+        bot,
+        session,
+        service,
+        translator,
+        edit=True,
+        card_renderer=card_renderer,
     )
 
 

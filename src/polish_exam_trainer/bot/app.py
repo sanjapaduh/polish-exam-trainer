@@ -26,6 +26,7 @@ from polish_exam_trainer.bot.rate_limit import (
 from polish_exam_trainer.config import Settings
 from polish_exam_trainer.db.base import utcnow
 from polish_exam_trainer.locales.i18n import Translator
+from polish_exam_trainer.services.result_card import CardRenderer
 
 
 def build_dispatcher(
@@ -45,6 +46,7 @@ def build_dispatcher(
         translator=translator,
         clock=clock,
         error_throttle=ErrorThrottle(clock=clock),
+        card_renderer=CardRenderer(settings.card_render_limit),
     )
     dispatcher.update.middleware(DbSessionMiddleware(session_factory))
 

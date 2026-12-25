@@ -68,7 +68,8 @@ def buttons(method: Any) -> list[str]:
 
 
 async def finish_quiz(session_factory: async_sessionmaker[AsyncSession]) -> PhotoRecorder:  # noqa: F811
-    dispatcher, _, _ = await start(session_factory)
+    # 35 answers in a row: lift the per-user limit of 20 actions per 10 seconds.
+    dispatcher, _, _ = await start(session_factory, rate_limit_updates=1000)
     recorder = PhotoRecorder()
     bot = Bot("123456:TEST", session=recorder)
     async with session_factory() as session:
@@ -85,11 +86,11 @@ async def finish_quiz(session_factory: async_sessionmaker[AsyncSession]) -> Phot
 
 
 def result_index(recorder: PhotoRecorder) -> int:
-    """The result message: the one with the "try again" button (callback "intro")."""
+    """The result message: the one with the "try again" button."""
     return next(
         i
         for i, m in enumerate(recorder.requests)
-        if isinstance(m, EditMessageText | SendMessage) and "intro" in buttons(m)
+        if isinstance(m, EditMessageText | SendMessage) and "quiz:intro" in buttons(m)
     )
 
 

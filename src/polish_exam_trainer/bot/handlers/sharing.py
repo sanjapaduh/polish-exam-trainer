@@ -4,7 +4,6 @@ Inline mode must be enabled in @BotFather (/setinline), and inline feedback (/se
 so Telegram reports which result was actually sent; that report is our `result_shared` event.
 """
 
-import asyncio
 import logging
 
 from aiogram import Bot, F, Router
@@ -31,7 +30,7 @@ from polish_exam_trainer.domain.referrals import referral_link
 from polish_exam_trainer.locales.i18n import Translator
 from polish_exam_trainer.services.access import AccessService
 from polish_exam_trainer.services.quiz import AttemptResult, QuizService
-from polish_exam_trainer.services.result_card import card_texts, render_result_card
+from polish_exam_trainer.services.result_card import CardRenderer, card_texts
 from polish_exam_trainer.services.review import ReviewService, visible_items
 from polish_exam_trainer.services.sharing import SharingService
 
@@ -57,19 +56,29 @@ async def send_result_card(
     attempt_result: AttemptResult,
     user: User,
     translator: Translator,
+    card_renderer: CardRenderer,
 ) -> None:
-    """Send the PNG card under the result and remember its file_id for sharing."""
+    """Send the PNG card after the result and remember its file_id for sharing.
+
+    The result text is already sent. If the card fails, the user still has the result,
+    so the error is only logged (no user data in the log).
+    """
     if attempt_result.is_dev:
         return  # draft quizzes are not shared
     language = pick_language(user, None)
     texts = card_texts(translator, language, attempt_result.result, await bot_username(bot))
-    # Drawing takes ~0.1 s; run it in a thread so other users are not blocked.
-    png = await asyncio.to_thread(render_result_card, attempt_result.result, texts)
-    sent = await message.answer_photo(
-        BufferedInputFile(png, filename="result.png"),
-        caption=await share_caption(bot, user, translator),
-        reply_markup=result_keyboard(translator, language),
-    )
+    # Give the database connection back while the card waits in the queue.
+    await session.commit()
+    try:
+        png = await card_renderer.render(attempt_result.result, texts)
+        sent = await message.answer_photo(
+            BufferedInputFile(png, filename="result.png"),
+            caption=await share_caption(bot, user, translator),
+            reply_markup=result_keyboard(translator, language),
+        )
+    except Exception:
+        logger.exception("Could not draw or send the result card")
+        return
     if sent.photo:
         await SharingService(session).save_card(attempt, sent.photo[-1].file_id)
 

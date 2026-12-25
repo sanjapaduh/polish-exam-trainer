@@ -46,6 +46,8 @@ class Settings(BaseSettings):
 
     # Mistakes reviewed in full for everyone; the rest open after an invited friend finishes.
     free_review_items: NonNegativeInt = 3
+    # Result cards drawn at the same time; the rest wait in a queue (memory on small servers).
+    card_render_limit: PositiveInt = 1
     # Admin warnings: questions expiring within N days, sections with fewer spare questions.
     question_expiry_notice_days: NonNegativeInt = 14
     min_spare_questions: NonNegativeInt = 2
