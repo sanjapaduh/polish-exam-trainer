@@ -10,7 +10,7 @@ from aiogram.methods import SendMessage, SetMyCommands
 from aiogram.types import BotCommandScopeAllPrivateChats, BotCommandScopeChat
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from polish_exam_trainer.bot.commands import ADMIN_COMMANDS, USER_COMMANDS, set_menu
+from polish_exam_trainer.bot.commands import ADMIN_COMMANDS, USER_COMMANDS, set_menu, user_menu
 from tests.factories import make_settings
 from tests.test_dev_card import commands as registered_commands
 from tests.test_payment_handlers import (
@@ -28,11 +28,31 @@ def names(menu: Any) -> list[str]:
 
 
 def test_the_user_menu_is_the_agreed_list() -> None:
+    # Requirement changed (owner, 2026-12-25): /review, /language, /help added; /privacy shown
+    # only with PRIVACY_POLICY_URL; /buy and /transfer only with PRESALE_ENABLED.
     assert names(USER_COMMANDS) == [
         "start",
         "quiz",
+        "review",
+        "language",
         "waitlist",
         "unsubscribe",
+        "help",
+        "privacy",
+        "terms",
+        "buy",
+        "transfer",
+        "paysupport",
+        "delete_me",
+    ]
+    assert names(user_menu(make_settings())) == [
+        "start",
+        "quiz",
+        "review",
+        "language",
+        "waitlist",
+        "unsubscribe",
+        "help",
         "terms",
         "paysupport",
         "delete_me",
@@ -78,9 +98,12 @@ class MenuBot:
 async def test_menu_for_everyone_and_for_each_admin_in_both_languages() -> None:
     bot = MenuBot()
 
-    await set_menu(bot, make_settings(admin_ids=[ADMIN_ID]))  # type: ignore[arg-type]
+    settings = make_settings(admin_ids=[ADMIN_ID])
+    await set_menu(bot, settings)  # type: ignore[arg-type]
 
-    user_names, admin_names = names(USER_COMMANDS), names(USER_COMMANDS) + names(ADMIN_COMMANDS)
+    # Requirement changed (owner, 2026-12-25): the menu depends on the settings.
+    user_names = names(user_menu(settings))
+    admin_names = user_names + names(ADMIN_COMMANDS)
     seen = {(type(scope).__name__, language, tuple(cmds)) for cmds, _, scope, language in bot.calls}
     assert seen == {
         ("BotCommandScopeAllPrivateChats", None, tuple(user_names)),
