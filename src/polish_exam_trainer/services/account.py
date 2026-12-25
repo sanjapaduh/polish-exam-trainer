@@ -4,7 +4,7 @@ Deleted: the user row, quiz attempts and answers.
 Kept without a link to the person: analytics events (so funnel numbers stay correct).
 Invited users keep their accounts; only their link to the deleted inviter is cleared.
 Purchases stay without the link to the profile: Telegram needs the buyer's ID and the charge
-id for a refund, and accounting needs the record (see docs/legal_questions.md).
+id for a refund, and accounting needs the record (retention is an open legal question).
 """
 
 from sqlalchemy import delete, select, update

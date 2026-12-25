@@ -32,3 +32,11 @@ Thumbs.db
 
 # rclone settings with storage credentials (server only)
 /rclone/
+
+# Internal documents: kept only on the owner's computer, never in git
+/SPEC.md
+/PLAN.md
+/PROGRESS.md
+/docs/legal_questions.md
+/docs/data_inventory.md
+/docs/privacy_policy_draft.md
