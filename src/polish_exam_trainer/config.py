@@ -88,7 +88,7 @@ class Settings(BaseSettings):
     rate_limit_window_seconds: PositiveInt = 10
 
     # Bump when /terms changes; acceptance is stored with this version.
-    terms_version: str = "2026-12-24"
+    terms_version: str = "2026-12-25"
 
     @model_validator(mode="after")
     def test_environment_only_in_development(self) -> "Settings":

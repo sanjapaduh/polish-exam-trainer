@@ -4,8 +4,8 @@ A Telegram bot that helps foreigners living in Poland prepare for the state **B1
 needed for EU long-term residence and citizenship.
 
 - **Free:** a 35-question quiz "Would you pass the Polish citizenship test?" with a shareable result card.
-- **Paid (Telegram Stars):** a B1 trainer with exam-style grammar and reading tasks, explanations,
-  and AI feedback on written tasks.
+- **Paid (Telegram Stars):** a B1 trainer with grammar and reading tasks, explanations and
+  repetition of mistakes. Writing, listening and speaking are not included.
 
 Interface languages: Russian and Ukrainian. B1 tasks are always in Polish.
 
@@ -178,4 +178,4 @@ See [docs/decisions.md](docs/decisions.md).
 4. Payments with Telegram Stars, refunds
 5. Launch: deployment, backups, error tracking, `/stats`
 6. B1 trainer: grammar and reading
-7. B1 writing with AI feedback and limits
+7. B1 writing with AI feedback and limits (postponed until feedback on the free quiz)
