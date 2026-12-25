@@ -13,6 +13,12 @@ class LanguageCallback(CallbackData, prefix="lang"):
     code: str
 
 
+class LanguageChangeCallback(CallbackData, prefix="setlang"):
+    """/language for a registered user (not the onboarding choice)."""
+
+    code: str
+
+
 class ConsentCallback(CallbackData, prefix="consent"):
     accepted: bool
 
@@ -42,6 +48,13 @@ def language_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     for code, name in LANGUAGE_NAMES.items():
         builder.button(text=name, callback_data=LanguageCallback(code=code))
+    return builder.as_markup()
+
+
+def language_change_keyboard() -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for code, name in LANGUAGE_NAMES.items():
+        builder.button(text=name, callback_data=LanguageChangeCallback(code=code))
     return builder.as_markup()
 
 

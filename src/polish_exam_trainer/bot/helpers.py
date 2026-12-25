@@ -1,6 +1,7 @@
 from aiogram.types import User as TelegramUser
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from polish_exam_trainer.config import Settings
 from polish_exam_trainer.db.models import User
 from polish_exam_trainer.db.repositories import UserRepository
 from polish_exam_trainer.locales.i18n import DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES
@@ -24,3 +25,13 @@ def pick_language(user: User | None, telegram_user: TelegramUser | None) -> str:
         if language is not None and language in SUPPORTED_LANGUAGES:
             return language
     return DEFAULT_LANGUAGE
+
+
+def accepting_new_users(settings: Settings, telegram_id: int) -> bool:
+    """In production new users are taken only once the privacy policy is published.
+
+    Admins may still register (to check the bot); registered users are never affected.
+    """
+    if settings.environment != "production" or settings.privacy_policy_url:
+        return True
+    return telegram_id in settings.admin_ids

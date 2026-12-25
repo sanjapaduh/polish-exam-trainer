@@ -6,7 +6,16 @@ from aiogram.fsm.storage.base import BaseStorage
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from polish_exam_trainer.bot.errors import ErrorThrottle, handle_error
-from polish_exam_trainer.bot.handlers import account, admin, dev, payments, quiz, sharing, start
+from polish_exam_trainer.bot.handlers import (
+    account,
+    admin,
+    dev,
+    payments,
+    profile,
+    quiz,
+    sharing,
+    start,
+)
 from polish_exam_trainer.bot.middlewares import DbSessionMiddleware
 from polish_exam_trainer.bot.rate_limit import (
     Counter,
@@ -57,6 +66,7 @@ def build_dispatcher(
         sharing.create_router(),
         payments.create_router(),
         account.create_router(),
+        profile.create_router(),
         admin.create_router(),
     )
     if settings.environment == "development":

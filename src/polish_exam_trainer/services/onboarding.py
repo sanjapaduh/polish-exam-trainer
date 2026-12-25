@@ -73,6 +73,17 @@ class OnboardingService:
         await self._session.commit()
         return user
 
+    async def change_language(self, telegram_id: int, language: str) -> User | None:
+        """Switch the interface language of a registered user. Nothing else changes:
+        consent, subscriptions, purchases and a running quiz (its order is stored per attempt).
+        """
+        user = await self._users.get_by_telegram_id(telegram_id)
+        if user is None or user.data_consent_at is None:
+            return None
+        user.language = language
+        await self._session.commit()
+        return user
+
     async def decline_consent(self, telegram_id: int) -> None:
         user = await self._get_or_create(telegram_id)
         if user.data_consent_at is None:

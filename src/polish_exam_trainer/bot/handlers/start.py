@@ -11,6 +11,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from polish_exam_trainer.bot.helpers import accepting_new_users, pick_language
 from polish_exam_trainer.bot.keyboards import (
     ConsentCallback,
     LanguageCallback,
@@ -19,6 +20,7 @@ from polish_exam_trainer.bot.keyboards import (
     menu_keyboard,
 )
 from polish_exam_trainer.config import Settings
+from polish_exam_trainer.db.repositories import UserRepository
 from polish_exam_trainer.domain.start_payload import StartPayload
 from polish_exam_trainer.locales.i18n import DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES, Translator
 from polish_exam_trainer.services.onboarding import OnboardingService
@@ -34,9 +36,18 @@ async def handle_start(
     command: CommandObject,
     state: FSMContext,
     session: AsyncSession,
+    settings: Settings,
     translator: Translator,
 ) -> None:
     if message.from_user is None:
+        return
+    user = await UserRepository(session).get_by_telegram_id(message.from_user.id)
+    is_registered = user is not None and user.data_consent_at is not None
+    if not is_registered and not accepting_new_users(settings, message.from_user.id):
+        # No privacy policy yet: say so and store nothing at all about this person.
+        await message.answer(
+            translator.t(pick_language(None, message.from_user), "bot_opening_soon")
+        )
         return
     result = await OnboardingService(session).register_start(message.from_user.id, command.args)
 
@@ -83,10 +94,16 @@ async def handle_consent(
     callback_data: ConsentCallback,
     state: FSMContext,
     session: AsyncSession,
+    settings: Settings,
     translator: Translator,
 ) -> None:
     data = await state.get_data()
     language = data.get("language", DEFAULT_LANGUAGE)
+    if not accepting_new_users(settings, callback.from_user.id):
+        # A dialog started before the privacy policy became required: store nothing.
+        await state.clear()
+        await callback.answer(translator.t(language, "bot_opening_soon"), show_alert=True)
+        return
     service = OnboardingService(session)
 
     if callback_data.accepted:
