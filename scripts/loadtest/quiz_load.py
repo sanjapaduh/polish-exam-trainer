@@ -53,6 +53,9 @@ class StubTelegram(BaseSession):
     def __init__(self) -> None:
         super().__init__()
         self.keyboards: dict[int, InlineKeyboardMarkup | None] = {}
+        # When the result text ("try again" button) and the card reached each chat.
+        self.result_at: dict[int, float] = {}
+        self.card_at: dict[int, float] = {}
 
     async def close(self) -> None:
         pass
@@ -70,6 +73,12 @@ class StubTelegram(BaseSession):
             markup = getattr(method, "reply_markup", None)
             if isinstance(markup, InlineKeyboardMarkup) and chat_id:
                 self.keyboards[chat_id] = markup
+                if any(
+                    b.callback_data == "quiz:intro" for row in markup.inline_keyboard for b in row
+                ):
+                    self.result_at[chat_id] = time.perf_counter()
+            if isinstance(method, SendPhoto):
+                self.card_at[chat_id] = time.perf_counter()
             photo = (
                 [PhotoSize(file_id="f", file_unique_id="u", width=1080, height=1350)]
                 if isinstance(method, SendPhoto)
@@ -237,6 +246,8 @@ async def run(
     )
     answer_ms: list[float] = []
     final_ms: list[float] = []
+    result_text_ms: list[float] = []
+    card_ms: list[float] = []
     counter = iter(range(1, 10_000_000))
     state = {"in_flight": 0, "renders": 0, "renders_max": 0}
 
@@ -245,10 +256,10 @@ async def run(
         import threading
         import tracemalloc
 
-        from polish_exam_trainer.bot.handlers import sharing
+        from polish_exam_trainer.services import result_card
 
         tracemalloc.start()
-        original_render = sharing.render_result_card
+        original_render = result_card.render_result_card
 
         def counted_render(*args: Any, **kwargs: Any) -> bytes:
             state["renders"] += 1
@@ -258,7 +269,7 @@ async def run(
             finally:
                 state["renders"] -= 1
 
-        sharing.render_result_card = counted_render  # type: ignore[assignment]
+        result_card.render_result_card = counted_render  # type: ignore[assignment]
 
         def snapshot(label: str) -> dict[str, Any]:
             current, peak = tracemalloc.get_traced_memory()
@@ -310,6 +321,7 @@ async def run(
             if not answers:
                 return
             await asyncio.sleep(think)
+            pressed = time.perf_counter()
             elapsed = await timed(press(next(counter), telegram_id, random.choice(answers)))
             after = stub.keyboards.get(telegram_id)
             still_quiz = after is not None and any(
@@ -318,6 +330,13 @@ async def run(
                 for b in row
             )
             (answer_ms if still_quiz else final_ms).append(elapsed)
+            if not still_quiz:
+                if telegram_id in stub.result_at:
+                    result_text_ms.append((stub.result_at[telegram_id] - pressed) * 1000)
+                    print(f"RES {result_text_ms[-1]:.1f}", flush=True)
+                if telegram_id in stub.card_at:
+                    card_ms.append((stub.card_at[telegram_id] - pressed) * 1000)
+                    print(f"CARD {card_ms[-1]:.1f}", flush=True)
             # Printed at once, so the numbers survive even if the process is killed.
             print(f"{'ANS' if still_quiz else 'FIN'} {elapsed:.1f}", flush=True)
 
@@ -356,6 +375,8 @@ async def run(
             "p95": pct(final_ms, 0.95),
             "max": round(max(final_ms, default=0), 1),
         },
+        "result_text_ms": {"p50": pct(result_text_ms, 0.5), "p95": pct(result_text_ms, 0.95)},
+        "card_ms": {"p50": pct(card_ms, 0.5), "p95": pct(card_ms, 0.95), "count": len(card_ms)},
         "mean_answer_ms": round(statistics.fmean(answer_ms), 1) if answer_ms else 0,
     }
 
