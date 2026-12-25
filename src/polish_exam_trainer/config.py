@@ -46,6 +46,10 @@ class Settings(BaseSettings):
 
     # Mistakes reviewed in full for everyone; the rest open after an invited friend finishes.
     free_review_items: NonNegativeInt = 3
+    # B1 trainer: free tasks for users without access, tasks per training, /grant default days.
+    trainer_free_tasks: NonNegativeInt = 5
+    trainer_training_size: PositiveInt = 10
+    trainer_grant_days: PositiveInt = 30
     # Result cards drawn at the same time; the rest wait in a queue (memory on small servers).
     card_render_limit: PositiveInt = 1
     # Admins are told when 95% of button presses in the window take longer than the limit;

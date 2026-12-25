@@ -93,9 +93,10 @@ async def test_an_admin_trains_with_buttons_and_gets_explanations(
     options = [c for c in callbacks(recorder) if c.startswith("b1a:")]
     assert len(options) == 3
 
+    task_message = texts(recorder)[-1]
+    shown = next(t for t in tasks if t.content["prompt"] in task_message)
     await dispatcher.feed_update(bot, press(3, options[1]))  # wrong: option 0 is right
     sent = "\n".join(texts(recorder))
-    shown = next(t for t in tasks if t.content["prompt"] in sent)
     assert shown.content["explanation"]["ru"] in sent
     assert shown.content["options"][0] in sent  # the right answer is shown
     assert len([c for c in callbacks(recorder) if c.startswith("b1a:")]) == 3  # next task
@@ -178,7 +179,7 @@ async def test_grant_is_for_admins_only_and_opens_the_trainer(
         )
     await dispatcher.feed_update(bot, command(2, f"/grant {TG_ID} 7", telegram_id=ADMIN_ID))
     assert any(
-        t.startswith(starts_with("admin_grant_done", telegram_id=TG_ID)[:15])
+        t.startswith(starts_with("admin_grant_done", telegram_id=TG_ID, until="")[:15])
         for t in texts(recorder)
     )
 

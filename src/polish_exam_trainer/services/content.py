@@ -1,6 +1,6 @@
 """Question files (YAML) -> validated data -> rows in the `questions` table.
 
-File format (any *.yaml file, subfolders included):
+File format (any *.yaml file, subfolders included, except `b1` folders with B1 tasks):
 
     questions:
       - code: hist-0001
@@ -114,6 +114,8 @@ def load_questions(directories: Iterable[Path]) -> list[QuestionData]:
         if not directory.is_dir():
             raise ContentError(f"question folder not found: {directory}")
         for path in sorted(directory.rglob("*.yaml")):
+            if "b1" in path.relative_to(directory).parts[:-1]:
+                continue  # B1 trainer tasks: services/b1_content.py
             for question in _read_file(path):
                 if question.code in seen:
                     raise ContentError(

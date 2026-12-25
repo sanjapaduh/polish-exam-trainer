@@ -15,6 +15,7 @@ from polish_exam_trainer.bot.handlers import (
     quiz,
     sharing,
     start,
+    trainer,
 )
 from polish_exam_trainer.bot.latency import button_latency_middleware
 from polish_exam_trainer.bot.middlewares import DbSessionMiddleware
@@ -76,6 +77,8 @@ def build_dispatcher(
         account.create_router(),
         profile.create_router(),
         admin.create_router(),
+        # Last: it also reads plain text (typed answers to B1 gap tasks).
+        trainer.create_router(),
     )
     if settings.environment == "development":
         dispatcher.include_router(dev.create_router())

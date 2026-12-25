@@ -44,6 +44,17 @@ class DeleteMeCallback(CallbackData, prefix="delete_me"):
     confirm: bool
 
 
+class TrainerCallback(CallbackData, prefix="b1"):
+    action: str  # "start" a training, "progress"
+    section: str = "all"  # "all", "grammar" or "reading"
+
+
+class TrainerAnswerCallback(CallbackData, prefix="b1a"):
+    training_id: int
+    position: int
+    option: int
+
+
 def language_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     for code, name in LANGUAGE_NAMES.items():

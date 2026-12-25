@@ -15,6 +15,7 @@ from polish_exam_trainer.bot.storage import create_fsm_storage
 from polish_exam_trainer.config import SAMPLE_CONTENT_DIR, Settings, production_problems
 from polish_exam_trainer.db.session import create_engine, create_session_factory
 from polish_exam_trainer.locales.i18n import Translator
+from polish_exam_trainer.services.b1_content import b1_folders, load_tasks, sync_tasks
 from polish_exam_trainer.services.content import load_questions, sync_questions
 
 logger = logging.getLogger(__name__)
@@ -23,7 +24,7 @@ logger = logging.getLogger(__name__)
 async def sync_content(
     settings: Settings, session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    """Load questions from the repository samples and from QUESTIONS_DIR into the database."""
+    """Load questions and B1 tasks (repository samples and QUESTIONS_DIR) into the database."""
     folders = [SAMPLE_CONTENT_DIR]
     if settings.questions_dir is not None:
         folders.append(settings.questions_dir)
@@ -35,6 +36,16 @@ async def sync_content(
         len(questions),
         report.created,
         report.updated,
+    )
+    # B1 trainer tasks: content/b1 (samples) and <QUESTIONS_DIR>/b1 (the full base).
+    tasks = load_tasks(b1_folders(SAMPLE_CONTENT_DIR, settings.questions_dir))
+    async with session_factory() as session:
+        task_report = await sync_tasks(session, tasks)
+    logger.info(
+        "B1 tasks: %d in files, %d created, %d updated",
+        len(tasks),
+        task_report.created,
+        task_report.updated,
     )
 
 

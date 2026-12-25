@@ -151,3 +151,84 @@ class Purchase(Base):
     refunded_at: Mapped[datetime | None]
     # user | admin | auto_presale | over_limit | telegram
     refund_reason: Mapped[str | None] = mapped_column(String(32))
+
+
+# --- B1 trainer (stage 6): reading and grammar ---------------------------------------
+
+
+class B1Task(Base):
+    """One B1 task from the YAML files. Same statuses as questions; users see only reviewed."""
+
+    __tablename__ = "b1_tasks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(64), unique=True)
+    section: Mapped[str] = mapped_column(String(16), index=True)  # reading | grammar
+    kind: Mapped[str] = mapped_column(String(16))  # choice | gap
+    topic: Mapped[str] = mapped_column(String(32))
+    status: Mapped[QuestionStatus] = mapped_column(
+        Enum(QuestionStatus, native_enum=False, length=16, values_callable=_enum_values),
+        default=QuestionStatus.DRAFT,
+    )
+    # {"passage": str | None, "prompt": str, "options": [...] | None, "correct": int | None,
+    #  "answers": [...] | None, "explanation": {"ru": ..., "uk": ...}}. Task text is Polish.
+    content: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
+
+
+class B1Training(Base):
+    """A short training. Kept in the database, so it survives a restart of the bot."""
+
+    __tablename__ = "b1_trainings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # Draft tasks included (development only).
+    is_dev: Mapped[bool] = mapped_column(default=False)
+    task_ids: Mapped[list[int]] = mapped_column(JSON)  # in the order shown
+    position: Mapped[int] = mapped_column(default=0)  # the task waiting for an answer
+    correct_count: Mapped[int] = mapped_column(default=0)
+    started_at: Mapped[datetime]
+    finished_at: Mapped[datetime | None]
+
+
+class B1Answer(Base):
+    """Right or wrong only: a typed word is never stored."""
+
+    __tablename__ = "b1_answers"
+    __table_args__ = (UniqueConstraint("training_id", "position"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    training_id: Mapped[int] = mapped_column(ForeignKey("b1_trainings.id", ondelete="CASCADE"))
+    task_id: Mapped[int] = mapped_column(ForeignKey("b1_tasks.id"))
+    position: Mapped[int]
+    is_correct: Mapped[bool]
+    answered_at: Mapped[datetime]
+
+
+class B1Review(Base):
+    """A task to repeat: step 0, 1, 2 come back after 1, 3, 7 days (domain/b1_rules.py)."""
+
+    __tablename__ = "b1_reviews"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    task_id: Mapped[int] = mapped_column(ForeignKey("b1_tasks.id"), primary_key=True)
+    step: Mapped[int]
+    due_at: Mapped[datetime] = mapped_column(index=True)
+
+
+class TrainerGrant(Base):
+    """Trainer access given by an admin (/grant), e.g. for testers. Not a purchase."""
+
+    __tablename__ = "trainer_grants"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    granted_by: Mapped[int] = mapped_column(BigInteger)  # the admin's Telegram ID
+    granted_at: Mapped[datetime]
+    expires_at: Mapped[datetime]

@@ -1,0 +1,168 @@
+# 10 own sample tasks for the B1 trainer (format: services/b1_content.py).
+# All are drafts: users never see them; ENVIRONMENT=development shows them for testing.
+# Written for this project, not copied from exams, textbooks or websites.
+# Only the owner sets status: reviewed, after a Polish teacher has checked the task.
+
+tasks:
+  # --- grammar ------------------------------------------------------------------
+  - code: sample-gram-01
+    section: grammar
+    kind: choice
+    topic: aspect
+    status: draft
+    prompt: "Wczoraj wieczorem ___ list do babci i od razu go wysłałem."
+    options: [pisałem, napisałem, piszę, napiszę]
+    correct: 1
+    explanation:
+      ru: "Действие закончено, и сразу после него идёт следующее (wysłałem — «отправил»). Поэтому нужен совершенный вид в прошедшем времени: napisałem. Pisałem говорит о процессе, piszę и napiszę — не прошедшее время."
+      uk: "Дію завершено, і одразу після неї йде наступна (wysłałem — «відправив»). Тому потрібен доконаний вид у минулому часі: napisałem. Pisałem описує процес, piszę і napiszę — не минулий час."
+
+  - code: sample-gram-02
+    section: grammar
+    kind: gap
+    topic: cases
+    status: draft
+    prompt: "Niestety nie mam dzisiaj ___ (czas)."
+    answers: [czasu]
+    explanation:
+      ru: "После отрицания (nie mam) дополнение стоит в родительном падеже (dopełniacz): czas → czasu. Сравните: mam czas, но nie mam czasu."
+      uk: "Після заперечення (nie mam) додаток стоїть у родовому відмінку (dopełniacz): czas → czasu. Порівняйте: mam czas, але nie mam czasu."
+
+  - code: sample-gram-03
+    section: grammar
+    kind: choice
+    topic: prepositions
+    status: draft
+    prompt: "W sobotę jedziemy ___ Krakowa."
+    options: [na, w, do, u]
+    correct: 2
+    explanation:
+      ru: "Направление в город: do + родительный падеж (do Krakowa, do Warszawy). Na используют с некоторыми местами и регионами (na pocztę, na Mazury), w — для места, а не направления."
+      uk: "Напрямок до міста: do + родовий відмінок (do Krakowa, do Warszawy). Na вживають з деякими місцями та регіонами (na pocztę, na Mazury), w — для місця, а не напрямку."
+
+  - code: sample-gram-04
+    section: grammar
+    kind: gap
+    topic: conjugation
+    status: draft
+    prompt: "Moja siostra ___ (mieszkać) w Gdańsku od trzech lat."
+    answers: [mieszka]
+    explanation:
+      ru: "Подлежащее siostra — 3-е лицо единственного числа, настоящее время: ona mieszka. С «od trzech lat» по-польски, как и по-русски, используют настоящее время, если действие продолжается."
+      uk: "Підмет siostra — 3-тя особа однини, теперішній час: ona mieszka. З «od trzech lat» польською, як і українською, вживають теперішній час, якщо дія триває."
+
+  - code: sample-gram-05
+    section: grammar
+    kind: choice
+    topic: comparison
+    status: draft
+    prompt: "Ten film był ___ niż książka."
+    options: [ciekawszy, ciekawy, najciekawszy, ciekawiej]
+    correct: 0
+    explanation:
+      ru: "После «był» нужно прилагательное, а «niż» требует сравнительной степени: ciekawy → ciekawszy (film — мужской род). Najciekawszy — превосходная степень, ciekawiej — наречие."
+      uk: "Після «był» потрібен прикметник, а «niż» вимагає вищого ступеня: ciekawy → ciekawszy (film — чоловічий рід). Najciekawszy — найвищий ступінь, ciekawiej — прислівник."
+
+  # --- reading ------------------------------------------------------------------
+  - code: sample-read-01
+    section: reading
+    kind: choice
+    topic: detail
+    status: draft
+    passage: |-
+      Szanowni Mieszkańcy!
+      W związku z wymianą rur w dniach 12–14 marca, w godzinach od 8:00 do 16:00, w budynku nie będzie ciepłej wody. Za utrudnienia przepraszamy.
+      Administracja
+    prompt: "Kiedy w budynku nie będzie ciepłej wody?"
+    options:
+      - "Tylko 12 marca, przez cały dzień"
+      - "Przez trzy dni, od rana do popołudnia"
+      - "Przez trzy dni, w nocy"
+      - "Od 8 do 16 marca"
+    correct: 1
+    explanation:
+      ru: "В объявлении сказано: 12–14 марта, с 8:00 до 16:00. Это три дня, с утра до второй половины дня. «8–16» здесь часы, а не числа месяца."
+      uk: "В оголошенні сказано: 12–14 березня, з 8:00 до 16:00. Це три дні, з ранку до другої половини дня. «8–16» тут години, а не числа місяця."
+
+  - code: sample-read-02
+    section: reading
+    kind: choice
+    topic: main_idea
+    status: draft
+    passage: |-
+      Szanowni Mieszkańcy!
+      W związku z wymianą rur w dniach 12–14 marca, w godzinach od 8:00 do 16:00, w budynku nie będzie ciepłej wody. Za utrudnienia przepraszamy.
+      Administracja
+    prompt: "Dlaczego w budynku nie będzie ciepłej wody?"
+    options:
+      - "Administracja ma urlop"
+      - "Mieszkańcy nie zapłacili rachunków"
+      - "W budynku wymieniają rury"
+      - "Jest awaria prądu"
+    correct: 2
+    explanation:
+      ru: "«W związku z wymianą rur» — «в связи с заменой труб». О счетах, отпуске и электричестве в тексте ничего нет."
+      uk: "«W związku z wymianą rur» — «у зв’язку із заміною труб». Про рахунки, відпустку чи електрику в тексті нічого немає."
+
+  - code: sample-read-03
+    section: reading
+    kind: choice
+    topic: detail
+    status: draft
+    passage: |-
+      Cześć Aniu!
+      Niestety w piątek nie przyjdę na twoje urodziny, bo muszę zostać dłużej w pracy – szef poprosił mnie o przygotowanie ważnego raportu. Może spotkamy się w niedzielę? Zapraszam cię na kawę do nowej kawiarni koło dworca.
+      Ściskam,
+      Marta
+    prompt: "Dlaczego Marta nie przyjdzie w piątek?"
+    options:
+      - "Musi dłużej pracować"
+      - "Jest chora"
+      - "Wyjeżdża z miasta"
+      - "Nie lubi przyjęć"
+    correct: 0
+    explanation:
+      ru: "«Muszę zostać dłużej w pracy» — «мне нужно задержаться на работе»: начальник попросил подготовить важный отчёт."
+      uk: "«Muszę zostać dłużej w pracy» — «мені треба затриматися на роботі»: начальник попросив підготувати важливий звіт."
+
+  - code: sample-read-04
+    section: reading
+    kind: choice
+    topic: detail
+    status: draft
+    passage: |-
+      Cześć Aniu!
+      Niestety w piątek nie przyjdę na twoje urodziny, bo muszę zostać dłużej w pracy – szef poprosił mnie o przygotowanie ważnego raportu. Może spotkamy się w niedzielę? Zapraszam cię na kawę do nowej kawiarni koło dworca.
+      Ściskam,
+      Marta
+    prompt: "Co Marta proponuje Ani?"
+    options:
+      - "Wspólną pracę nad raportem"
+      - "Przyjęcie urodzinowe w piątek"
+      - "Wyjazd pociągiem"
+      - "Spotkanie przy kawie w niedzielę"
+    correct: 3
+    explanation:
+      ru: "«Może spotkamy się w niedzielę? Zapraszam cię na kawę» — Марта предлагает встретиться в воскресенье на кофе. Вокзал упомянут только как место рядом с кафе."
+      uk: "«Może spotkamy się w niedzielę? Zapraszam cię na kawę» — Марта пропонує зустрітися в неділю на каву. Вокзал згадано лише як місце біля кав’ярні."
+
+  - code: sample-read-05
+    section: reading
+    kind: choice
+    topic: vocabulary
+    status: draft
+    passage: |-
+      Cześć Aniu!
+      Niestety w piątek nie przyjdę na twoje urodziny, bo muszę zostać dłużej w pracy – szef poprosił mnie o przygotowanie ważnego raportu. Może spotkamy się w niedzielę? Zapraszam cię na kawę do nowej kawiarni koło dworca.
+      Ściskam,
+      Marta
+    prompt: "Co w tym liście znaczy słowo „ściskam”?"
+    options:
+      - "Przepraszam"
+      - "Serdecznie pozdrawiam"
+      - "Proszę o pomoc"
+      - "Zapraszam"
+    correct: 1
+    explanation:
+      ru: "«Ściskam» (дословно «обнимаю») — дружеская формула в конце письма, как «обнимаю» или «с приветом». Это не извинение и не приглашение."
+      uk: "«Ściskam» (дослівно «обіймаю») — дружня формула в кінці листа, як «обіймаю» чи «з привітом». Це не вибачення і не запрошення."
