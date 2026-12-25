@@ -1,0 +1,51 @@
+# Overlay for a tiny x86 server (Oracle VM.Standard.E2.1.Micro: 1 GB RAM, 1/8 OCPU).
+# Use together with the production file, never alone, and never build on such a server:
+#
+#   docker compose -f docker-compose.prod.yml -f docker-compose.micro.yml pull
+#   docker compose -f docker-compose.prod.yml -f docker-compose.micro.yml up -d --no-build
+#
+# Images are built elsewhere (CI or your computer) for linux/amd64 and pulled here:
+# BOT_IMAGE and BACKUP_IMAGE in .env. About 300 MB of the 1 GB stay for the system.
+# Limits add up to 720 MB and 0.125 CPU (1/8 of the machine).
+# The A1 and OVH setup does not use this file.
+services:
+  bot:
+    image: ${BOT_IMAGE:?set BOT_IMAGE, a prebuilt linux/amd64 bot image}
+    pull_policy: missing
+    mem_limit: 256m
+    memswap_limit: ${BOT_MEMSWAP:-256m}
+    cpus: 0.055
+
+  postgres:
+    # Small buffers and few connections: the bot needs at most ~15 (SQLAlchemy pool).
+    command:
+      - postgres
+      - -c
+      - shared_buffers=32MB
+      - -c
+      - max_connections=20
+      - -c
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=16MB
+      - -c
+      - effective_cache_size=128MB
+      - -c
+      - wal_buffers=1MB
+    mem_limit: 320m
+    memswap_limit: ${PG_MEMSWAP:-320m}
+    cpus: 0.05
+
+  redis:
+    # Dialog state and rate-limit counters only: tiny. noeviction keeps dialogs intact.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "32mb", "--maxmemory-policy", "noeviction"]
+    mem_limit: 48m
+    memswap_limit: ${REDIS_MEMSWAP:-48m}
+    cpus: 0.01  # Docker's minimum
+
+  backup:
+    image: ${BACKUP_IMAGE:?set BACKUP_IMAGE, a prebuilt linux/amd64 backup image}
+    pull_policy: missing
+    mem_limit: 96m
+    memswap_limit: ${BACKUP_MEMSWAP:-96m}
+    cpus: 0.01
