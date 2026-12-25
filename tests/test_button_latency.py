@@ -69,9 +69,9 @@ def test_slow_presses_are_reported_once_with_their_p95() -> None:
 def test_fast_presses_are_not_reported() -> None:
     clock = Clock()
     m = monitor(clock)
-    # 94 fast and 6 slow: the 95th percentile is still fast.
-    assert press_many(m, clock, 94, seconds=0.3) == []
-    assert press_many(m, clock, 6, seconds=9.0) == []
+    # 95 fast and 5 slow (5%): the 95th percentile is still fast.
+    assert press_many(m, clock, 95, seconds=0.3) == []
+    assert press_many(m, clock, 5, seconds=9.0) == []
 
 
 def test_at_most_once_an_hour() -> None:

@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
-from pydantic import NonNegativeInt, PositiveInt, SecretStr, model_validator
+from pydantic import NonNegativeInt, PositiveFloat, PositiveInt, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
@@ -48,6 +48,12 @@ class Settings(BaseSettings):
     free_review_items: NonNegativeInt = 3
     # Result cards drawn at the same time; the rest wait in a queue (memory on small servers).
     card_render_limit: PositiveInt = 1
+    # Admins are told when 95% of button presses in the window take longer than the limit;
+    # not below the minimum number of presses, at most once per the alert interval.
+    slow_button_p95_seconds: PositiveFloat = 2.0
+    slow_button_window_minutes: PositiveInt = 10
+    slow_button_min_presses: PositiveInt = 30
+    slow_button_alert_every_minutes: PositiveInt = 60
     # Admin warnings: questions expiring within N days, sections with fewer spare questions.
     question_expiry_notice_days: NonNegativeInt = 14
     min_spare_questions: NonNegativeInt = 2

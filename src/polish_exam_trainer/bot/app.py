@@ -16,6 +16,7 @@ from polish_exam_trainer.bot.handlers import (
     sharing,
     start,
 )
+from polish_exam_trainer.bot.latency import button_latency_middleware
 from polish_exam_trainer.bot.middlewares import DbSessionMiddleware
 from polish_exam_trainer.bot.rate_limit import (
     Counter,
@@ -49,6 +50,11 @@ def build_dispatcher(
         card_renderer=CardRenderer(settings.card_render_limit),
     )
     dispatcher.update.middleware(DbSessionMiddleware(session_factory))
+
+    # Time every button press first, so the measure includes everything after it.
+    dispatcher.callback_query.outer_middleware(
+        button_latency_middleware(settings, translator, clock=clock)
+    )
 
     # Rate limit messages, buttons and inline queries; payment updates are never limited.
     limiter = RateLimiter(
