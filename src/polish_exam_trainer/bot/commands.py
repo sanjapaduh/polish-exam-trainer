@@ -63,12 +63,37 @@ ADMIN_COMMANDS = (
     MenuCommand("stats", "Воронка по источникам", "Воронка за джерелами"),
     MenuCommand("purchases", "Покупки и возвраты", "Покупки та повернення"),
     MenuCommand("refund", "Вернуть платёж: /refund <id>", "Повернути платіж: /refund <id>"),
+    MenuCommand(
+        "grant", "Дать доступ к B1: /grant <id> [дни]", "Дати доступ до B1: /grant <id> [дні]"
+    ),
+    MenuCommand(
+        "revoke", "Забрать доступ к B1: /revoke <id>", "Забрати доступ до B1: /revoke <id>"
+    ),
+)
+
+# B1 trainer: in the user menu only with TRAINER_ENABLED=true, in the admin menu always.
+TRAINER_COMMANDS = (
+    MenuCommand("trainer", "Тренажёр B1: тренировка", "Тренажер B1: тренування"),
+    MenuCommand("progress", "Прогресс в тренажёре B1", "Прогрес у тренажері B1"),
 )
 
 
 def user_menu(settings: Settings) -> tuple[MenuCommand, ...]:
-    """The user commands shown in the menu with these settings."""
-    return tuple(item for item in USER_COMMANDS if item.shown(settings))
+    """The user commands shown in the menu with these settings (trainer ones after /quiz)."""
+    menu: list[MenuCommand] = []
+    for item in USER_COMMANDS:
+        if item.shown(settings):
+            menu.append(item)
+        if item.name == "quiz" and settings.trainer_enabled:
+            menu.extend(TRAINER_COMMANDS)
+    return tuple(menu)
+
+
+def admin_menu(settings: Settings) -> tuple[MenuCommand, ...]:
+    """The admin menu: the user menu, the trainer commands (always) and the admin commands."""
+    users = user_menu(settings)
+    trainer = tuple(item for item in TRAINER_COMMANDS if item not in users)
+    return users + trainer + ADMIN_COMMANDS
 
 
 def _bot_commands(menu: tuple[MenuCommand, ...], language: str | None) -> list[BotCommand]:
@@ -90,7 +115,7 @@ async def set_menu(bot: Bot, settings: Settings) -> None:
     users = user_menu(settings)
     targets = [(BotCommandScopeAllPrivateChats(), users)]
     targets += [
-        (BotCommandScopeChat(chat_id=admin_id), users + ADMIN_COMMANDS)
+        (BotCommandScopeChat(chat_id=admin_id), admin_menu(settings))
         for admin_id in settings.admin_ids
     ]
     for scope, menu in targets:

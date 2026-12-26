@@ -148,6 +148,8 @@ async def send_feedback(
         if feedback.correct
         else t.t(language, "b1_wrong", answer=html.escape(feedback.right_answer))
     )
+    if feedback.missing_polish_letters:
+        verdict += "\n" + t.t(language, "b1_wrong_polish_letters")
     await message.answer(f"{verdict}\n\n{html.escape(feedback.explanation)}")
     training = feedback.training
     if training is None:

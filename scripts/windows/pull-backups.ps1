@@ -21,7 +21,7 @@ param(
     [string] $LocalDir = (Join-Path $env:USERPROFILE "PolishExamBackups"),
     [string] $SshKey = (Join-Path $env:USERPROFILE ".ssh\id_ed25519"),
     [string] $AgeKey = "",
-    [int] $KeepDays = 30,
+    [int] $KeepDays = 14,
     [int] $StaleDays = 3,
     [switch] $CheckOnly,
     # Do not show the notification (for testing); the warning still goes to the log.

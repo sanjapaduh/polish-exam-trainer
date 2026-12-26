@@ -75,10 +75,11 @@ async def test_questions_are_not_deleted(session: AsyncSession) -> None:
     assert await count(session, Question) == questions_before
 
 
-async def test_user_who_declined_consent_can_be_deleted(session: AsyncSession) -> None:
+async def test_user_who_declined_consent_has_nothing_to_delete(session: AsyncSession) -> None:
+    # Requirement changed (owner, 2026-12-26): a refusal stores nothing.
     await OnboardingService(session).decline_consent(TG_ALICE)
 
-    assert await AccountService(session).delete_user(TG_ALICE) is True
+    assert await AccountService(session).delete_user(TG_ALICE) is False
     assert await count(session, User) == 0
 
 

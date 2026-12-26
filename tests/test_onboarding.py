@@ -77,7 +77,6 @@ async def test_accept_consent_creates_user(session: AsyncSession) -> None:
     assert stored.language == "uk"
     assert stored.source == "facebook_01"
     assert stored.data_consent_at is not None
-    assert stored.reminders_consent_at is None
     assert stored.referral_code
 
 
@@ -143,23 +142,19 @@ async def test_first_source_and_inviter_are_kept(session: AsyncSession) -> None:
     assert carol.referred_by_id == alice.id
 
 
-async def test_decline_consent_stores_only_the_refusal(session: AsyncSession) -> None:
+async def test_decline_consent_stores_nothing(session: AsyncSession) -> None:
+    # Requirement changed (owner, 2026-12-26): a refusal stores neither the ID nor the date.
     service = OnboardingService(session)
 
     await service.decline_consent(TG_ALICE)
 
-    stored = await get_user(session, TG_ALICE)
-    assert stored is not None
-    assert stored.data_consent_at is None
-    assert stored.data_consent_declined_at is not None
-    assert stored.language is None
-    assert stored.source is None
-    assert stored.referred_by_id is None
+    assert await get_user(session, TG_ALICE) is None
+    assert await session.scalar(select(func.count()).select_from(User)) == 0
 
 
-async def test_declined_user_is_not_registered_and_not_counted_twice(
-    session: AsyncSession,
-) -> None:
+async def test_declined_user_is_not_registered(session: AsyncSession) -> None:
+    # Requirement changed (owner, 2026-12-26): nothing remembers the refusal, so a repeated
+    # /start may count `start` again (the funnel counts from consent_given).
     service = OnboardingService(session)
     await service.register_start(TG_ALICE, None)
     await service.decline_consent(TG_ALICE)
@@ -167,14 +162,23 @@ async def test_declined_user_is_not_registered_and_not_counted_twice(
     result = await service.register_start(TG_ALICE, None)
 
     assert result.is_registered is False
-    assert await count_events(session, "start") == 1
+    assert await get_user(session, TG_ALICE) is None
 
 
-async def test_accept_after_decline_clears_refusal(session: AsyncSession) -> None:
+async def test_old_refusal_is_removed_on_decline(session: AsyncSession) -> None:
+    # A row left by the old rule (no consent) is deleted when the person declines again.
+    session.add(User(telegram_id=TG_ALICE, referral_code="oldrefus"))
+    await session.commit()
+
+    await OnboardingService(session).decline_consent(TG_ALICE)
+
+    assert await get_user(session, TG_ALICE) is None
+
+
+async def test_accept_after_decline_registers(session: AsyncSession) -> None:
     service = OnboardingService(session)
     await service.decline_consent(TG_ALICE)
 
     user = await service.accept_consent(TG_ALICE, language="ru", payload=StartPayload())
 
     assert user.data_consent_at is not None
-    assert user.data_consent_declined_at is None

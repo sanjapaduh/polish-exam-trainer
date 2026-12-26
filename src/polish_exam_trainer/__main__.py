@@ -15,6 +15,7 @@ from polish_exam_trainer.bot.storage import create_fsm_storage
 from polish_exam_trainer.config import SAMPLE_CONTENT_DIR, Settings, production_problems
 from polish_exam_trainer.db.session import create_engine, create_session_factory
 from polish_exam_trainer.locales.i18n import Translator
+from polish_exam_trainer.logging_setup import configure_logging
 from polish_exam_trainer.services.b1_content import b1_folders, load_tasks, sync_tasks
 from polish_exam_trainer.services.content import load_questions, sync_questions
 
@@ -57,9 +58,8 @@ async def run() -> None:
             logger.critical("Refusing to start in production: %s", problem)
         raise SystemExit(1)
     # Never log message texts or payment data: only our own messages and aiogram's update ids.
-    logging.basicConfig(
-        level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
-    )
+    # Telegram IDs are masked in every line (logging_setup.py), SQL parameters are hidden.
+    configure_logging(settings.log_level)
     if settings.environment == "development":
         logger.warning("ENVIRONMENT=development: /dev_quiz with draft questions is enabled")
     if settings.telegram_test_environment:

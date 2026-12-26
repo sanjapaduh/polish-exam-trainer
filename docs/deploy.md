@@ -2,12 +2,12 @@
 
 Для новичка. Команды можно копировать. Где написано `<...>`, подставьте своё значение.
 
-Сервер: **VM.Standard.A1.Flex** (ARM64, Ampere), **1 OCPU и 3 ГБ памяти**, Ubuntu 24.04,
-регион **Germany Central (Frankfurt)**. Перед предпродажей переезжаем на OVHcloud VPS-1:
+Сервер сначала **VM.Standard.E2.1.Micro** (x86, 1 ГБ, для малой нагрузки, решение владельца
+2026-12-25), регион **Germany Central (Frankfurt)**: шаги те же, отличия в
+[разделе 17](#17-временный-вариант-e21micro-x86-1-гб). Если нагрузка вырастет раньше, переезжаем
+на **VM.Standard.A1.Flex** (ARM64, 1 OCPU и 3 ГБ, если он есть во Франкфурте) или на OVH:
+[раздел 18](#18-переезд-с-micro-на-a1-или-ovh). Перед предпродажей переезжаем на OVHcloud VPS-1:
 [migrate.md](migrate.md).
-
-Если A1 во Франкфурте нет («Out of host capacity»), временно подойдёт **VM.Standard.E2.1.Micro**
-для малой нагрузки: шаги те же, отличия в [разделе 17](#17-временный-вариант-e21micro-x86-1-гб).
 
 > **Бесплатный сервер могут забрать в любой момент.** Поэтому копии базы каждый день
 > уходят на ваш компьютер (шаг 13). Для продаж нужна ещё копия во внешнем хранилище (шаг 13в):
@@ -135,25 +135,17 @@ exit
 Войдите снова (`ssh ubuntu@<IP>`) и проверьте: `docker run --rm hello-world`.
 Образы бота собираются под ARM64. Это проверяет CI, задание `docker-arm64`.
 
-## 7. Код из приватного репозитория
+## 7. Код из репозитория
+
+Репозиторий публичный, ключ для скачивания не нужен:
 
 ```bash
-ssh-keygen -t ed25519 -f ~/.ssh/github_deploy -N ""
-cat ~/.ssh/github_deploy.pub
-```
-
-GitHub → репозиторий → **Settings → Deploy keys → Add deploy key** → вставьте ключ,
-**Allow write access не отмечайте**.
-
-```bash
-cat >> ~/.ssh/config <<'EOF'
-Host github.com
-  IdentityFile ~/.ssh/github_deploy
-EOF
-git clone git@github.com:sanjapaduh/polish-exam-trainer.git
+git clone https://github.com/sanjapaduh/polish-exam-trainer.git
 cd polish-exam-trainer
 mkdir -p backups questions   # до первого запуска, чтобы папки принадлежали вам
 ```
+
+Полная база вопросов (`questions/`) и `.env` в репозитории не лежат: их копируете вы (шаги ниже).
 
 ## 8. Ключ шифрования копий (на вашем компьютере)
 
@@ -264,7 +256,7 @@ Get-Content $HOME\PolishExamBackups\pull.log -Tail 5
 1. скачивает новые `*.dump.age` в `%USERPROFILE%\PolishExamBackups`;
 2. проверяет, что каждая копия расшифровывается вашим ключом (расшифрованное не сохраняет);
 3. ставит на сервере отметку `backups/OFFSITE_PULLED_AT` со временем самой свежей скачанной копии;
-4. хранит копии 30 дней;
+4. хранит копии 14 дней (как сервер и внешнее хранилище);
 5. если свежей копии нет 3 дня, показывает уведомление Windows. Бот в Telegram тоже напишет, что
    отметка устарела.
 
@@ -344,7 +336,7 @@ Get-ChildItem $HOME\PolishExamBackups\*.dump.age
    cat backups/EXTERNAL_COPIED_AT
    ```
    В выводе должна быть строка `backup: external copy ovh:polish-exam-backups/bot-....dump.age`,
-   а отметка должна показывать время этой копии. В хранилище копии старше 30 дней удаляются сами.
+   а отметка должна показывать время этой копии. В хранилище копии старше 14 дней удаляются сами.
 5. Только после этого включайте `PRESALE_ENABLED=true` и перезапускайте бота
    (`docker compose -f docker-compose.prod.yml up -d bot`). В `/buy` должна появиться
    предпродажа. Если вместо неё «Продажа ещё не открыта», значит, одна из отметок старше 3 дней.

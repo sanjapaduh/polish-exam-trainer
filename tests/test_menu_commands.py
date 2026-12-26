@@ -10,7 +10,14 @@ from aiogram.methods import SendMessage, SetMyCommands
 from aiogram.types import BotCommandScopeAllPrivateChats, BotCommandScopeChat
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from polish_exam_trainer.bot.commands import ADMIN_COMMANDS, USER_COMMANDS, set_menu, user_menu
+from polish_exam_trainer.bot.commands import (
+    ADMIN_COMMANDS,
+    TRAINER_COMMANDS,
+    USER_COMMANDS,
+    admin_menu,
+    set_menu,
+    user_menu,
+)
 from tests.factories import make_settings
 from tests.test_dev_card import commands as registered_commands
 from tests.test_payment_handlers import (
@@ -60,7 +67,8 @@ def test_the_user_menu_is_the_agreed_list() -> None:
 
 
 def test_admin_commands_are_not_in_the_user_menu() -> None:
-    assert set(names(ADMIN_COMMANDS)) == {"stats", "purchases", "refund"}
+    # Requirement changed (owner, 2026-12-26): /grant and /revoke in the admin menu.
+    assert set(names(ADMIN_COMMANDS)) == {"stats", "purchases", "refund", "grant", "revoke"}
     assert not set(names(ADMIN_COMMANDS)) & set(names(USER_COMMANDS))
 
 
@@ -103,7 +111,9 @@ async def test_menu_for_everyone_and_for_each_admin_in_both_languages() -> None:
 
     # Requirement changed (owner, 2026-12-25): the menu depends on the settings.
     user_names = names(user_menu(settings))
-    admin_names = user_names + names(ADMIN_COMMANDS)
+    # Requirement changed (owner, 2026-12-26): admins always see /trainer and /progress.
+    admin_names = names(admin_menu(settings))
+    assert admin_names == user_names + names(TRAINER_COMMANDS) + names(ADMIN_COMMANDS)
     seen = {(type(scope).__name__, language, tuple(cmds)) for cmds, _, scope, language in bot.calls}
     assert seen == {
         ("BotCommandScopeAllPrivateChats", None, tuple(user_names)),
@@ -118,7 +128,7 @@ async def test_menu_for_everyone_and_for_each_admin_in_both_languages() -> None:
             assert isinstance(scope, BotCommandScopeAllPrivateChats)
         expected = [
             (item.uk if language == "uk" else item.ru)
-            for item in [*USER_COMMANDS, *ADMIN_COMMANDS]
+            for item in [*USER_COMMANDS, *TRAINER_COMMANDS, *ADMIN_COMMANDS]
             if item.name in cmds
         ]
         assert descriptions == expected

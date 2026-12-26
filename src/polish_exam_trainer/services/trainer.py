@@ -34,6 +34,7 @@ from polish_exam_trainer.db.models import (
 from polish_exam_trainer.db.repositories import UserRepository
 from polish_exam_trainer.domain.b1_rules import (
     SECTIONS,
+    missing_polish_letters,
     next_review,
     normalize_word,
     part_passed,
@@ -81,6 +82,8 @@ class Feedback:
     correct: bool = False
     right_answer: str = ""
     explanation: str = ""
+    # A gap answer that is right except for the Polish letters (still wrong, but explained).
+    missing_polish_letters: bool = False
     finished: bool = False
     training: B1Training | None = None
 
@@ -262,6 +265,7 @@ class TrainerService:
             return Feedback(AnswerOutcome.NOT_FOUND)
         content = task.content
 
+        no_polish_letters = False
         if task.kind == "choice":
             if option is None or not 0 <= option < len(content["options"]):
                 return Feedback(AnswerOutcome.NOT_CURRENT, training=training)
@@ -272,6 +276,7 @@ class TrainerService:
                 return Feedback(AnswerOutcome.NOT_CURRENT, training=training)
             accepted = {normalize_word(word) for word in content["answers"]}
             correct = normalize_word(text) in accepted
+            no_polish_letters = not correct and missing_polish_letters(text, content["answers"])
             right_answer = content["answers"][0]
 
         now = self._clock()
@@ -299,6 +304,7 @@ class TrainerService:
             correct=correct,
             right_answer=right_answer,
             explanation=explanations.get(language) or explanations[DEFAULT_LANGUAGE],
+            missing_polish_letters=no_polish_letters,
             finished=finished,
             training=training,
         )

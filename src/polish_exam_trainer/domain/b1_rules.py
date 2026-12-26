@@ -23,6 +23,9 @@ TOPICS: dict[str, tuple[str, ...]] = {
         "comparison",  # comparative and superlative
         "pronouns",
         "numerals",
+        "conjunctions",  # bo, więc, żeby and other links between clauses
+        "motion_verbs",  # iść / chodzić, jechać / jeździć
+        "imperative",
     ),
     READING: (
         "main_idea",
@@ -61,7 +64,27 @@ def part_passed(correct: int, total: int) -> bool:
 
 
 def normalize_word(text: str) -> str:
-    return re.sub(r"\s+", " ", text.strip(_PUNCTUATION)).lower()
+    """Case, spaces (also non-breaking) and punctuation around the word never matter."""
+    return re.sub(r"\s+", " ", text.strip().strip(_PUNCTUATION).strip()).lower()
+
+
+# Polish letters and the plain letters people type instead (ł does not decompose in Unicode).
+_PLAIN_LETTERS = str.maketrans("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "acelnoszzACELNOSZZ")
+
+
+def missing_polish_letters(typed: str, accepted: list[str]) -> bool:
+    """True if the typed word is an accepted word without its Polish letters (czapke: czapkę).
+
+    Such an answer is still wrong; the bot only explains why.
+    """
+    word = normalize_word(typed)
+    if not word:
+        return False
+    for right in accepted:
+        expected = normalize_word(right)
+        if word != expected and word == expected.translate(_PLAIN_LETTERS):
+            return True
+    return False
 
 
 def weak_topics(

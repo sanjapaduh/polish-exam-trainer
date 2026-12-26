@@ -53,7 +53,6 @@ class OnboardingService:
     ) -> User:
         user = await self._get_or_create(telegram_id)
         user.language = language
-        user.data_consent_declined_at = None
         is_first_consent = user.data_consent_at is None
         if is_first_consent:
             user.data_consent_at = utcnow()
@@ -85,10 +84,15 @@ class OnboardingService:
         return user
 
     async def decline_consent(self, telegram_id: int) -> None:
-        user = await self._get_or_create(telegram_id)
-        if user.data_consent_at is None:
-            user.data_consent_declined_at = utcnow()
-        await self._session.commit()
+        """A refusal stores nothing: neither the Telegram ID nor the date.
+
+        A row without consent (left by the old rule, which kept refusals) is deleted.
+        A user who has consented is not touched: withdrawing consent is /delete_me.
+        """
+        user = await self._users.get_by_telegram_id(telegram_id)
+        if user is not None and user.data_consent_at is None:
+            await self._session.delete(user)
+            await self._session.commit()
 
     async def _get_or_create(self, telegram_id: int) -> User:
         user = await self._users.get_by_telegram_id(telegram_id)

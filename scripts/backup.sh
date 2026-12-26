@@ -43,7 +43,7 @@ if [ -n "${BACKUP_RCLONE_REMOTE:-}" ] && [ -f "$file.age" ]; then
   fi
   echo "$taken_at" > "$BACKUP_DIR/EXTERNAL_COPIED_AT"
   echo "backup: external copy $BACKUP_RCLONE_REMOTE/$name"
-  rclone delete --min-age "${BACKUP_REMOTE_KEEP_DAYS:-30}d" --include 'bot-*.dump.age' "$BACKUP_RCLONE_REMOTE"
+  rclone delete --min-age "${KEEP_DAYS}d" --include 'bot-*.dump.age' "$BACKUP_RCLONE_REMOTE"
 elif [ -z "${BACKUP_RCLONE_REMOTE:-}" ]; then
   echo "backup: BACKUP_RCLONE_REMOTE is not set, no external copy (new sales stay closed)" >&2
 fi

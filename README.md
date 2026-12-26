@@ -85,12 +85,16 @@ The "Send to a friend" button shares the result card through inline mode. Enable
 
 - `/trainer`: a short training of up to 10 tasks in Polish (multiple choice or one typed word).
   After each answer the bot shows the right answer and an explanation in Russian or Ukrainian.
+  A typed word ignores case and spaces; a word without its Polish letters (czapke) is wrong,
+  and the bot says that the Polish letters are missing.
 - Mistakes come back after 1, 3 and 7 days; due repetitions come first in the next training.
 - `/progress`: right answers per section (marked from 50%, the exam threshold) and weak topics.
 - A started training is kept in the database and continues after a restart of the bot.
 - Access: with `TRAINER_ENABLED=false` (default) only admins and users with access (a purchase,
   or `/grant <telegram_id> [days]` by an admin; `/revoke <telegram_id>`). With `true` everyone
   gets 5 free tasks (`TRAINER_FREE_TASKS`); the rest needs access.
+- Menu: `/trainer` and `/progress` for everyone with `TRAINER_ENABLED=true`, always for admins;
+  `/grant` and `/revoke` only in the admin menu.
 - Tasks: `content/b1/` has 10 own draft samples; the full base is `questions/b1/` (ignored by git).
   Format: the docstring in `src/polish_exam_trainer/services/b1_content.py`. Check files with
   `uv run python -m polish_exam_trainer.check_tasks questions/b1/` (one right answer, explanations

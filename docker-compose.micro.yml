@@ -33,6 +33,11 @@ services:
       - maintenance_work_mem=16MB
       - -c
       - effective_cache_size=128MB
+      # Same as docker-compose.prod.yml (this list replaces it): no values or SQL in the log.
+      - -c
+      - log_error_verbosity=terse
+      - -c
+      - log_min_error_statement=panic
       - -c
       - wal_buffers=1MB
     mem_limit: 320m

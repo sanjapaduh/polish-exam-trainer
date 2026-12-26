@@ -18,9 +18,6 @@ class User(Base):
     source: Mapped[str | None] = mapped_column(String(64))
     referred_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     data_consent_at: Mapped[datetime | None]
-    data_consent_declined_at: Mapped[datetime | None]
-    reminders_consent_at: Mapped[datetime | None]
-    exam_date: Mapped[date | None]
     # Set once, when this invited user first finishes the quiz and the inviter gets credit.
     invite_credited_at: Mapped[datetime | None]
     # Purchase terms (/terms) accepted before paying, and which version of them.

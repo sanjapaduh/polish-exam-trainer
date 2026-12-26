@@ -87,6 +87,22 @@ class Settings(BaseSettings):
     rate_limit_updates: PositiveInt = 20
     rate_limit_window_seconds: PositiveInt = 10
 
+    # --- Retention (days). The terms are written down here and in the privacy policy;
+    # automatic deletion is not built yet and must stay off (RETENTION_AUTODELETE_ENABLED).
+    retention_autodelete_enabled: bool = False
+    # Profile, attempts and trainer data of a user who has not used the bot for this long.
+    retention_inactive_user_days: PositiveInt = 730
+    # Analytics events (without user_id after /delete_me).
+    retention_events_days: PositiveInt = 730
+    # Purchase records (accounting, refunds): 5 years.
+    retention_purchases_days: PositiveInt = 1825
+    # Written works checked by AI (stage 7).
+    retention_writing_days: PositiveInt = 90
+    # Database copies: on the server, on the owner's computer and in external storage alike.
+    # The backup service reads BACKUP_KEEP_DAYS from .env; the owner's computer has its own
+    # setting with the same default (pull-backups.ps1 -KeepDays 14): change both together.
+    backup_keep_days: PositiveInt = 14
+
     # Bump when /terms changes; acceptance is stored with this version.
     terms_version: str = "2026-12-25"
 
@@ -94,6 +110,14 @@ class Settings(BaseSettings):
     def test_environment_only_in_development(self) -> "Settings":
         if self.telegram_test_environment and self.environment != "development":
             raise ValueError("TELEGRAM_TEST_ENVIRONMENT needs ENVIRONMENT=development")
+        return self
+
+    @model_validator(mode="after")
+    def no_automatic_deletion_yet(self) -> "Settings":
+        if self.retention_autodelete_enabled:
+            raise ValueError(
+                "RETENTION_AUTODELETE_ENABLED: automatic deletion is not built yet, keep it false"
+            )
         return self
 
     @model_validator(mode="after")
