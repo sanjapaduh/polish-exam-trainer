@@ -40,3 +40,6 @@ Thumbs.db
 /docs/legal_questions.md
 /docs/data_inventory.md
 /docs/privacy_policy_draft.md
+
+# Claude Code subagents and settings: kept only on the owner's computer
+/.claude/
