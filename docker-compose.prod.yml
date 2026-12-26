@@ -21,9 +21,13 @@ services:
       QUESTIONS_DIR: /app/questions
       # The bot only reads the offsite-copy mark here (presale guard, admin warning).
       BACKUP_DIR: /backups
+      # /delete_me marks (outside the database): deleted people do not come back after a
+      # restore. DELETION_HMAC_KEY is in .env.
+      DELETION_MARKS_FILE: /app/deletions/marks.jsonl
     volumes:
       - ./questions:/app/questions:ro
       - ./backups:/backups:ro
+      - ./deletions:/app/deletions
     depends_on:
       postgres:
         condition: service_healthy
@@ -85,6 +89,7 @@ services:
       - ./scripts:/scripts:ro
       - ./backups:/backups
       - ./rclone:/config/rclone:ro
+      - ./deletions:/deletions:ro
     entrypoint: ["/bin/sh", "/scripts/backup-loop.sh"]
     depends_on:
       postgres:

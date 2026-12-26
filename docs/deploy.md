@@ -142,7 +142,7 @@ exit
 ```bash
 git clone https://github.com/sanjapaduh/polish-exam-trainer.git
 cd polish-exam-trainer
-mkdir -p backups questions   # до первого запуска, чтобы папки принадлежали вам
+mkdir -p backups questions deletions   # до первого запуска, чтобы папки принадлежали вам
 ```
 
 Полная база вопросов (`questions/`) и `.env` в репозитории не лежат: их копируете вы (шаги ниже).
@@ -155,19 +155,21 @@ mkdir -p backups questions   # до первого запуска, чтобы п
 ```powershell
 winget install FiloSottile.age
 # откройте новое окно PowerShell, чтобы команда age нашлась
-mkdir $HOME\.age
-age-keygen -o $HOME\.age\polish-exam-backup.txt
-Get-Content $HOME\.age\polish-exam-backup.txt
+cd <папка проекта>\scripts\windows
+.\create-keys.ps1
 ```
 
-Строка `# public key: age1...` это открытый ключ, он пойдёт на сервер.
+Скрипт создаёт в `$HOME\.age` два ключа: `polish-exam-backup.txt` (age) и
+`polish-exam-deletion-key.txt` (ключ отметок удаления, `DELETION_HMAC_KEY`). Существующие ключи он
+не перезаписывает, секретное на экран не выводит. Показывает только открытый ключ `age1...`:
+он пойдёт на сервер (`BACKUP_AGE_RECIPIENT`). Закрытый ключ на экран не выводите.
 
 ### 8а. Вторая копия закрытого ключа
 
 Без закрытого ключа копии не расшифровать. Если компьютер сломается, а ключ был только на
 нём, копии станут бесполезны. Поэтому сразу сделайте вторую копию **вне компьютера**:
 
-- на флешку, которую храните отдельно (`Copy-Item $HOME\.age\polish-exam-backup.txt E:\`),
+- на флешку, которую храните отдельно (`Copy-Item $HOME\.age\polish-exam-*.txt E:\`),
   или в менеджер паролей как вложение или заметку.
 
 Куда закрытый ключ попадать **не должен**:
@@ -179,35 +181,37 @@ Get-Content $HOME\.age\polish-exam-backup.txt
 Что вторая копия действительно работает, проверите на шаге 13б, когда появится первая
 резервная копия.
 
+**Вместе с ключом age сохраните ключ отметок удаления** (`polish-exam-deletion-key.txt` из шага 8, это `DELETION_HMAC_KEY`): в ту же флешку или в тот же
+менеджер паролей. Этим ключом бот узнаёт отметки `/delete_me` (папка `deletions/`). После
+восстановления базы из копии бот по ним снова удаляет тех, кто удалил себя после этой копии.
+Без того же ключа на новом сервере отметки не сработают, и эти люди вернутся.
+
 ## 9. Настройки `.env`
 
 На сервере:
 
 ```bash
-cp .env.example .env
+cp .env.server.example .env
 chmod 600 .env
 openssl rand -hex 24      # пароль базы, скопируйте
 nano .env
 ```
 
-Выставьте:
+Заполните пустые значения по пояснениям в файле:
 
-```
-BOT_TOKEN=<токен production-бота из шага 1>
-ENVIRONMENT=production
-TELEGRAM_TEST_ENVIRONMENT=false
-POSTGRES_PASSWORD=<пароль из openssl>
-BACKUP_AGE_RECIPIENT=<age1... из шага 8>
-ADMIN_IDS=[<ваш Telegram ID>]
-PRIVACY_POLICY_URL=<ссылка на политику, когда юрист её проверит>
-SUPPORT_CONTACT=@<аккаунт поддержки>
-PRESALE_ENABLED=false
-SALES_ENABLED=false
-TRAINER_ENABLED=false
-```
+- `BOT_TOKEN`: токен production-бота из шага 1;
+- `POSTGRES_PASSWORD`: пароль из openssl;
+- `ADMIN_IDS`: `[<ваш Telegram ID>]`;
+- `BACKUP_AGE_RECIPIENT`: открытый ключ `age1...` из шага 8;
+- `DELETION_HMAC_KEY`: содержимое `polish-exam-deletion-key.txt` из шага 8;
+- `PRIVACY_POLICY_URL` и `SUPPORT_CONTACT`: до того, как пускать людей.
+
+`ENVIRONMENT=production` и выключенные `PRESALE_ENABLED`, `SALES_ENABLED`, `TRAINER_ENABLED` уже
+стоят в шаблоне, их не меняйте.
 
 Сохранить: Ctrl+O, Enter; выйти: Ctrl+X.
-Бот **не запустится** без `ADMIN_IDS` или с паролем базы по умолчанию. Без свежих копий он
+Бот **не запустится** без `ADMIN_IDS` или с паролем базы по умолчанию. Без
+`DELETION_HMAC_KEY` он запустится, но будет каждый день писать администратору. Без свежих копий он
 запустится, но новые продажи будут закрыты (шаг 13в).
 
 ## 10. Вопросы
@@ -343,6 +347,13 @@ Get-ChildItem $HOME\PolishExamBackups\*.dump.age
 
 ## 14. Обновление бота
 
+Если сервер ставили до отметок удаления, один раз создайте их папку (иначе Docker создаст её
+от root, и бот не сможет в неё писать):
+
+```bash
+mkdir -p ~/polish-exam-trainer/deletions && sudo chown 1000:1000 ~/polish-exam-trainer/deletions
+```
+
 ```bash
 cd ~/polish-exam-trainer
 git pull
@@ -359,6 +370,10 @@ docker compose -f docker-compose.prod.yml run --rm --entrypoint sh backup \
   /scripts/restore.sh /backups/bot-<ДАТА>.dump
 docker compose -f docker-compose.prod.yml start bot
 ```
+
+При запуске бот читает `deletions/marks.jsonl` и снова удаляет тех, кто сделал `/delete_me`
+после этой копии (отметки хранятся 30 дней). Если такие были, администратор получит сообщение;
+оплаченные покупки этих людей проверьте в `/purchases`: возврат мог пройти после копии.
 
 Если сервер пропал: [migrate.md](migrate.md), раздел «Старого сервера нет».
 

@@ -51,7 +51,12 @@ ls -t backups/*.dump | head -1      # имя свежей копии
 mkdir $HOME\migration
 scp ubuntu@<СТАРЫЙ_IP>:polish-exam-trainer/backups/bot-<ДАТА>.dump $HOME\migration\
 scp $HOME\migration\bot-<ДАТА>.dump <пользователь>@<НОВЫЙ_IP>:polish-exam-trainer/backups/
+scp ubuntu@<СТАРЫЙ_IP>:polish-exam-trainer/deletions/marks.jsonl $HOME\migration\
+scp $HOME\migration\marks.jsonl <пользователь>@<НОВЫЙ_IP>:polish-exam-trainer/deletions/
 ```
+
+`marks.jsonl` это отметки `/delete_me`. В `.env` нового сервера нужен тот же `DELETION_HMAC_KEY`,
+что на старом.
 
 ### Старого сервера нет (Oracle забрал машину)
 
@@ -63,7 +68,17 @@ age --decrypt --identity $HOME\.age\polish-exam-backup.txt --output $HOME\migrat
 scp $HOME\migration\bot.dump <пользователь>@<НОВЫЙ_IP>:polish-exam-trainer/backups/bot-<ДАТА>.dump
 ```
 
-Данные с момента этой копии до пропажи сервера потеряны (до суток).
+Отметки `/delete_me` той же даты (`deletions-<ДАТА>.jsonl.age`) тоже расшифруйте и положите на
+новый сервер. `DELETION_HMAC_KEY` в `.env` возьмите из второй копии ключей (deploy.md, шаг 8а):
+
+```powershell
+age --decrypt --identity $HOME\.age\polish-exam-backup.txt --output $HOME\migration\marks.jsonl $HOME\PolishExamBackups\deletions-<ДАТА>.jsonl.age
+scp $HOME\migration\marks.jsonl <пользователь>@<НОВЫЙ_IP>:polish-exam-trainer/deletions/marks.jsonl
+Remove-Item $HOME\migration\bot.dump, $HOME\migration\marks.jsonl
+```
+
+Данные с момента этой копии до пропажи сервера потеряны (до суток). Так же могут потеряться
+удаления `/delete_me` за это время: такие люди вернутся (риск принят владельцем).
 
 ## 5. Восстановить на новом сервере
 

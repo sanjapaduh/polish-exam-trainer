@@ -26,6 +26,9 @@ TOPICS: dict[str, tuple[str, ...]] = {
         "conjunctions",  # bo, więc, żeby and other links between clauses
         "motion_verbs",  # iść / chodzić, jechać / jeździć
         "imperative",
+        "passive",  # strona bierna: został zbudowany
+        "participles",  # imiesłowy: jadąc, czytający
+        "modal_verbs",  # musieć, móc, wolno, trzeba
     ),
     READING: (
         "main_idea",

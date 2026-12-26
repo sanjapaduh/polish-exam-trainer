@@ -4,7 +4,8 @@
 
 .DESCRIPTION
     Run daily by Windows Task Scheduler (see install-backup-task.ps1 and docs/deploy.md).
-    1. Lists *.dump.age files on the server over SSH and downloads the ones not here yet.
+    1. Lists *.dump.age files and deletion marks (deletions-*.jsonl.age) on the server over SSH
+       and downloads the ones not here yet.
     2. If an age key is given, checks that each new file decrypts (the content is discarded).
     3. Tells the server the time of the newest copy that is safely here
        (backups/OFFSITE_PULLED_AT): the bot uses it to allow presale and to warn admins.
@@ -71,13 +72,14 @@ $sshArgs = @("-i", $SshKey, "-o", "BatchMode=yes", "-o", "ConnectTimeout=20")
 # --- 1-3. Download new copies -------------------------------------------------------------
 if (-not $CheckOnly) {
     try {
-        $remote = & ssh @sshArgs $Server "ls -1 $RemoteDir 2>/dev/null | grep -E '^bot-[0-9]{8}-[0-9]{6}\.dump\.age$' || true"
+        $remote = & ssh @sshArgs $Server "ls -1 $RemoteDir 2>/dev/null | grep -E '^(bot-[0-9]{8}-[0-9]{6}\.dump|deletions-[0-9]{8}-[0-9]{6}\.jsonl)\.age$' || true"
         if ($LASTEXITCODE -ne 0) { throw "ssh exited with $LASTEXITCODE" }
         $age = Get-Command age -ErrorAction SilentlyContinue
         $newestSafe = $null
         foreach ($name in @($remote | Where-Object { $_ })) {
             $target = Join-Path $LocalDir $name
             if (-not (Test-Path $target)) {
+              try {
                 $part = "$target.part"
                 & scp @sshArgs "${Server}:$RemoteDir/$name" $part
                 if ($LASTEXITCODE -ne 0 -or (Get-Item $part).Length -eq 0) {
@@ -96,6 +98,13 @@ if (-not $CheckOnly) {
                 }
                 Move-Item $part $target
                 Write-Log "downloaded $name"
+              } catch {
+                # Deletion marks are secondary: a failed one must not hold back the mark of the
+                # database copies (only bot-*.dump.age count for OFFSITE_PULLED_AT).
+                if ($name -notlike "deletions-*") { throw }
+                Write-Log "WARNING: $($_.Exception.Message), will retry next run"
+                continue
+              }
             }
             $time = Get-BackupTime $name
             if ($time -and (-not $newestSafe -or $time -gt $newestSafe)) { $newestSafe = $time }
@@ -115,7 +124,7 @@ if (-not $CheckOnly) {
 }
 
 # --- 4. Old local copies ---------------------------------------------------------------------
-Get-ChildItem $LocalDir -Filter "bot-*.dump.age" |
+Get-ChildItem -Path (Join-Path $LocalDir "*") -Include "bot-*.dump.age", "deletions-*.jsonl.age" |
     Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-$KeepDays) } |
     ForEach-Object { Remove-Item $_.FullName; Write-Log "deleted old $($_.Name)" }
 

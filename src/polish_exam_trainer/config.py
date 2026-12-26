@@ -4,7 +4,14 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
-from pydantic import NonNegativeInt, PositiveFloat, PositiveInt, SecretStr, model_validator
+from pydantic import (
+    NonNegativeInt,
+    PositiveFloat,
+    PositiveInt,
+    SecretStr,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
@@ -103,6 +110,13 @@ class Settings(BaseSettings):
     # setting with the same default (pull-backups.ps1 -KeepDays 14): change both together.
     backup_keep_days: PositiveInt = 14
 
+    # Deletion marks (services/deletion_marks.py): after a restore from a copy, people who
+    # used /delete_me are deleted again. The key is separate from everything else; keep it
+    # with the second copy of the age key. Without it production alerts the admins.
+    deletion_hmac_key: SecretStr | None = None
+    deletion_marks_file: Path | None = None
+    deletion_marks_keep_days: PositiveInt = 30
+
     # Bump when /terms changes; acceptance is stored with this version.
     terms_version: str = "2026-12-25"
 
@@ -111,6 +125,19 @@ class Settings(BaseSettings):
         if self.telegram_test_environment and self.environment != "development":
             raise ValueError("TELEGRAM_TEST_ENVIRONMENT needs ENVIRONMENT=development")
         return self
+
+    @model_validator(mode="after")
+    def deletion_key_is_long(self) -> "Settings":
+        key = self.deletion_hmac_key
+        if key is not None and len(key.get_secret_value()) < 32:
+            raise ValueError("DELETION_HMAC_KEY must have at least 32 characters")
+        return self
+
+    @field_validator("deletion_hmac_key", "deletion_marks_file", mode="before")
+    @classmethod
+    def empty_means_unset(cls, value: object) -> object:
+        # "DELETION_HMAC_KEY=" in .env.server.example: the bot starts and alerts the admins.
+        return None if isinstance(value, str) and not value.strip() else value
 
     @model_validator(mode="after")
     def no_automatic_deletion_yet(self) -> "Settings":

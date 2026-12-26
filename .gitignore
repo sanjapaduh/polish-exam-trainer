@@ -15,6 +15,7 @@ build/
 .env
 .env.*
 !.env.example
+!.env.server.example
 
 # IDE
 .idea/
@@ -43,3 +44,6 @@ Thumbs.db
 
 # Claude Code subagents and settings: kept only on the owner's computer
 /.claude/
+
+# /delete_me marks (server only)
+/deletions/

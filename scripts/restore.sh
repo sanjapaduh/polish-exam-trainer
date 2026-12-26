@@ -4,6 +4,8 @@
 # Then:                docker compose -f docker-compose.prod.yml run --rm --entrypoint sh backup \
 #                        /scripts/restore.sh /backups/bot-YYYYMMDD-HHMMSS.dump
 # Start the bot again: docker compose -f docker-compose.prod.yml start bot
+# At start the bot deletes again everyone who used /delete_me after this copy
+# (deletions/marks.jsonl and DELETION_HMAC_KEY; on a new server see docs/deploy.md).
 set -eu
 
 file="$1"
@@ -17,4 +19,4 @@ psql --no-psqlrc --dbname=postgres --command="select pg_terminate_backend(pid) f
 dropdb "$db"
 createdb "$db"
 pg_restore --no-owner --exit-on-error --dbname="$db" "$file"
-echo "restore: done. Start the bot again."
+echo "restore: done. Start the bot again: it re-applies the /delete_me marks."

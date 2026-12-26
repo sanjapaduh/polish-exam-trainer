@@ -5,7 +5,11 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from polish_exam_trainer.bot.admin_alerts import content_alerts_loop
+from polish_exam_trainer.bot.admin_alerts import (
+    alert_task_failed,
+    content_alerts_loop,
+    reapply_deletions,
+)
 from polish_exam_trainer.bot.app import build_dispatcher
 from polish_exam_trainer.bot.commands import set_menu
 from polish_exam_trainer.bot.errors import notify_startup
@@ -71,6 +75,13 @@ async def run() -> None:
     bot = create_bot(settings)
     try:
         await sync_content(settings, session_factory)
+        # After a restore from a copy: people who used /delete_me since then are deleted again.
+        # A failure here must not stop the bot: it is logged and the admins are told.
+        try:
+            await reapply_deletions(bot, session_factory, settings, Translator())
+        except Exception:
+            logger.exception("Re-applying deletion marks failed")
+            await alert_task_failed(bot, settings, Translator(), "deletion marks")
         dispatcher = build_dispatcher(
             settings, storage, session_factory, rate_counter=RedisCounter(storage.redis)
         )

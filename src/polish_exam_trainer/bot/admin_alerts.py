@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import os
 from collections.abc import Callable
 from datetime import datetime
 
@@ -22,6 +23,11 @@ from polish_exam_trainer.domain.content_health import ContentWarning
 from polish_exam_trainer.domain.payment_rules import schedule_is_stale, warsaw_today
 from polish_exam_trainer.locales.i18n import Translator
 from polish_exam_trainer.services.content_health import ContentHealthService
+from polish_exam_trainer.services.deletion_marks import (
+    ApplyReport,
+    apply_deletion_marks,
+    marks_from_settings,
+)
 from polish_exam_trainer.services.payments import PaymentService
 
 logger = logging.getLogger(__name__)
@@ -180,6 +186,44 @@ async def check_sales_paused(
     await send_admin_alert(bot, settings.admin_ids, text)
 
 
+async def check_deletion_key(bot: Bot, settings: Settings, translator: Translator) -> None:
+    """Production without DELETION_HMAC_KEY: deleted people could come back after a restore."""
+    if settings.environment != "production":
+        return
+    if settings.deletion_hmac_key is None or settings.deletion_marks_file is None:
+        text = translator.t(settings.default_admin_language, "admin_deletion_key_missing")
+        await send_admin_alert(bot, settings.admin_ids, text)
+        return
+    folder = settings.deletion_marks_file.parent
+    if not (folder.is_dir() and os.access(folder, os.W_OK)):
+        text = translator.t(settings.default_admin_language, "admin_deletion_dir_not_writable")
+        await send_admin_alert(bot, settings.admin_ids, text)
+
+
+async def reapply_deletions(
+    bot: Bot,
+    session_factory: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    translator: Translator,
+) -> ApplyReport | None:
+    """At start: delete again the people who used /delete_me after the restored copy."""
+    marks = marks_from_settings(settings)
+    if marks is None:
+        return None
+    async with session_factory() as session:
+        report = await apply_deletion_marks(session, marks)
+    logger.info("Deletion marks: %d profiles deleted again", report.deleted)
+    if report.deleted:
+        text = translator.t(
+            settings.default_admin_language,
+            "admin_deletions_reapplied",
+            deleted=report.deleted,
+            paid=report.paid_purchases,
+        )
+        await send_admin_alert(bot, settings.admin_ids, text)
+    return report
+
+
 async def content_alerts_loop(
     bot: Bot,
     session_factory: async_sessionmaker[AsyncSession],
@@ -192,13 +236,14 @@ async def content_alerts_loop(
             await check_content_once(bot, session_factory, settings, translator)
         except Exception:
             logger.exception("Content check failed")
-            await _alert_task_failed(bot, settings, translator, "content check")
+            await alert_task_failed(bot, settings, translator, "content check")
         try:
             await run_daily_payment_tasks(bot, session_factory, settings, translator)
         except Exception:
             logger.exception("Daily payment tasks failed")
-            await _alert_task_failed(bot, settings, translator, "payments")
-        for check in (check_offsite_backup, check_external_backup, check_sales_paused):
+            await alert_task_failed(bot, settings, translator, "payments")
+        checks = (check_offsite_backup, check_external_backup, check_sales_paused)
+        for check in (*checks, check_deletion_key):
             try:
                 await check(bot, settings, translator)
             except Exception:
@@ -206,7 +251,7 @@ async def content_alerts_loop(
         await asyncio.sleep(CHECK_INTERVAL_SECONDS)
 
 
-async def _alert_task_failed(
+async def alert_task_failed(
     bot: Bot, settings: Settings, translator: Translator, task: str
 ) -> None:
     text = translator.t(settings.default_admin_language, "admin_task_failed", task=task)
