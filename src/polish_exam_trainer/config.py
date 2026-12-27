@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     environment: Literal["development", "production"] = "production"
     # Telegram's separate test environment (test accounts, test Stars). Development only.
     telegram_test_environment: bool = False
+    # Development only: the full quiz (/quiz, the menu button) also takes draft questions,
+    # marked as drafts, so every feature can be tried before questions are reviewed.
+    dev_drafts_in_quiz: bool = False
     database_url: str = "postgresql+asyncpg://bot:bot@localhost:5432/bot"
     redis_url: str = "redis://localhost:6379/0"
     # How long the dialog state (language, link parameters before consent) lives in Redis.
@@ -124,6 +127,12 @@ class Settings(BaseSettings):
     def test_environment_only_in_development(self) -> "Settings":
         if self.telegram_test_environment and self.environment != "development":
             raise ValueError("TELEGRAM_TEST_ENVIRONMENT needs ENVIRONMENT=development")
+        return self
+
+    @model_validator(mode="after")
+    def drafts_in_quiz_only_in_development(self) -> "Settings":
+        if self.dev_drafts_in_quiz and self.environment != "development":
+            raise ValueError("DEV_DRAFTS_IN_QUIZ is allowed only with ENVIRONMENT=development")
         return self
 
     @model_validator(mode="after")

@@ -168,8 +168,11 @@ class QuizService:
 
     async def _pick_questions(self, rules: QuizRules, *, dev: bool) -> list[Question]:
         """Random questions for every section, in section order. Raises if any section is short."""
+        drafts = dev or (
+            self._settings.dev_drafts_in_quiz and self._settings.environment == "development"
+        )
         statuses = (
-            [QuestionStatus.REVIEWED, QuestionStatus.DRAFT] if dev else [QuestionStatus.REVIEWED]
+            [QuestionStatus.REVIEWED, QuestionStatus.DRAFT] if drafts else [QuestionStatus.REVIEWED]
         )
         today = self._clock().date()
         picked: list[Question] = []
@@ -218,7 +221,7 @@ class QuizService:
             section=question.section,
             text=content["text"],
             options=tuple(content["options"][i] for i in shown_order(answer)),
-            is_draft=attempt.is_dev,
+            is_draft=attempt.is_dev or question.status != QuestionStatus.REVIEWED,
             remaining=attempt.deadline_at - self._clock(),
         )
 

@@ -1,56 +1,47 @@
-# Проверка оплаты Stars в тестовой среде Telegram
+# Проверка оплаты Stars на тестовом боте за 1 звезду
 
-Тестовая среда Telegram полностью отделена от обычной: свои аккаунты, свой @BotFather, свои
-боты и токены. Telegram пишет: «You can freely test payments in Telegram Stars by connecting
-your bot to Telegram's dedicated test environment»
-(https://core.telegram.org/bots/payments-stars). Бот обращается к ней по адресу
-`https://api.telegram.org/bot<token>/test/<метод>`.
+Проверка идёт в **обычном** Telegram на отдельном тестовом боте. Звёзды настоящие, поэтому
+цена 1 ⭐, а после оплаты звезда возвращается.
 
-> В production тестовая среда невозможна: при `TELEGRAM_TEST_ENVIRONMENT=true` и
-> `ENVIRONMENT=production` бот не запустится.
+> Тестовый сервер Telegram не используем: номера `99966XYYYY` с кодом `22222` отключены
+> (https://github.com/tdlib/td/issues/3083), хотя документация их ещё описывает.
+> `TELEGRAM_TEST_ENVIRONMENT` остаётся `false`.
 
-## 1. Тестовый аккаунт
+## 1. Тестовый бот
 
-Документация Telegram (https://core.telegram.org/bots/features#testing-your-bot):
+В обычном @BotFather: `/newbot`. Токен этого бота нужен только для проверки, рабочий токен
+сюда не подставляйте. Для кнопки «Отправить другу»: `/setinline` и `/setinlinefeedback` → `100%`.
 
-- **Telegram Desktop:** ☰ Settings → зажмите Shift + Alt, нажмите правой кнопкой «Add Account» →
-  «Test Server».
-- **iOS:** нажмите 10 раз на значок Settings → Accounts → Login to another account → Test.
-- **macOS:** нажмите 10 раз на значок Settings (откроется Debug Menu), ⌘ + клик по «Add Account».
-- Android в документации не описан.
+## 2. Настройки
 
-Нужен номер телефона. Это новый аккаунт: ваш обычный аккаунт и обычные боты там не видны.
-
-## 2. Тестовый бот
-
-1. В тестовом аккаунте откройте @BotFather и создайте бота: `/newbot`. Токен будет новый.
-2. Для кнопки «Отправить другу» там же: `/setinline` и `/setinlinefeedback` → `100%`.
-
-## 3. Настройки
-
-В `.env` (только на вашем компьютере, не на сервере):
+В `.env` только на вашем компьютере (сохраните копию, чтобы потом вернуть):
 
 ```
 BOT_TOKEN=<токен тестового бота>
 ENVIRONMENT=development
-TELEGRAM_TEST_ENVIRONMENT=true
+TELEGRAM_TEST_ENVIRONMENT=false
 PRESALE_ENABLED=true
-ADMIN_IDS=[]
+PRICE_STARS=1
+ADMIN_IDS=[<ваш Telegram ID>]
+SUPPORT_CONTACT=@<контакт поддержки>
 ```
 
-Запустите `docker compose up --build`. В логе будет предупреждение
-`Using Telegram's TEST environment`.
+Проверка без вывода секретов:
 
-Напишите боту `/start` с тестового аккаунта и дайте согласие. Узнайте свой ID в тестовой среде
-(он отличается от обычного):
-
-```powershell
-docker compose exec postgres psql -U bot -d bot -c "select telegram_id from users;"
+```
+uv run python -c "from polish_exam_trainer.config import Settings as S; s=S(); print('env', s.environment, '| test server', s.telegram_test_environment, '| presale', s.presale_enabled, '| sales', s.sales_enabled, '| price', s.price_stars, '| admins', len(s.admin_ids), '| support', bool(s.support_contact))"
 ```
 
-Впишите его в `ADMIN_IDS=[...]` и перезапустите бота.
+Ожидается: `env development | test server False | presale True | sales False | price 1 | admins 1 | support True`.
 
-## 4. Сценарии
+Запуск: `docker compose up --build`. Ошибки при запуске:
+
+| Признак | Причина |
+|---|---|
+| `401 Unauthorized` | неверный токен |
+| `409 Conflict` | этот бот уже запущен в другом месте или у него включён webhook |
+
+## 3. Сценарии
 
 Таблица покупок для проверки после каждого шага:
 
@@ -60,40 +51,39 @@ docker compose exec postgres psql -U bot -d bot -c "select id, user_id, telegram
 
 **Оплата**
 
-1. `/buy`: предзаказ со стартом 01.02.2027, ценой 500 ⭐ и фразой «Возвращаются Stars, а не деньги».
-2. Выберите сессию, нажмите «Принимаю условия», появится счёт.
-3. Оплатите. Если Telegram попросит данные настоящей банковской карты, **остановитесь**:
-   документация не описывает, как пополняются тестовые Stars, и настоящие деньги тратить не нужно.
+1. `/start`, язык, согласие.
+2. `/buy`: предзаказ со стартом 01.02.2027, ценой 1 ⭐ и фразой «Возвращаются Stars, а не деньги».
+3. Выберите сессию, нажмите «Принимаю условия», появится счёт на 1 ⭐. Оплатите.
 4. Бот пишет «Предзаказ оплачен…». В таблице строка со `status = paid`.
 5. `/purchases`: «оплачено 1».
 
-**Возврат**
+**Возврат администратором**
 
-1. `/paysupport`: срок возврата и кнопка «Вернуть Stars».
-2. Нажмите её: «Stars возвращены. Доступ закрыт.»
-3. В таблице `status = refunded`, `refund_reason = user`.
-4. `/purchases`: «возвращено 1».
+1. `select telegram_payment_charge_id from purchases order by id desc limit 1;`
+2. `/refund <charge_id>`: ответ «Возврат: refunded», звезда вернулась на баланс, в таблице
+   `status = refunded`.
+3. Тот же `/refund` ещё раз: «Возврат: already_refunded», второго возврата нет.
 
-**Повторная покупка**
+**Возврат покупателем** (необязательно, ещё 1 ⭐)
 
-1. Снова `/buy`, сессия, оплата. Условия второй раз не спрашиваются.
-2. В таблице новая строка `paid`, старая осталась `refunded`.
-3. Повторная доставка того же платежа (Telegram иногда присылает событие дважды) вручную не
-   воспроизводится; её проверяют автотесты `test_repeated_successful_payment_is_ignored` и
-   `test_successful_payment_twice_creates_one_purchase`.
+1. Снова `/buy` и оплата. Условия второй раз не спрашиваются.
+2. `/paysupport` → «Вернуть Stars»: «Stars возвращены. Доступ закрыт.», `refund_reason = user`.
 
-**/delete_me с действующей покупкой**
+**/delete_me с действующей покупкой** (необязательно, ещё 1 ⭐)
 
-1. `/delete_me`: предупреждение, что доступ пропадёт, и три кнопки.
-2. «Удалить всё равно»: бот сначала возвращает Stars, затем удаляет профиль.
-3. В таблице у последней покупки `status = refunded`, `refund_reason = delete_me`,
-   `user_id` пустой, `telegram_user_id` сохранён.
-4. `select count(*) from users;` → 0.
+1. Оплатите ещё раз, затем `/delete_me` → «Удалить всё равно».
+2. Бот сначала возвращает звезду, затем удаляет профиль: `status = refunded`,
+   `refund_reason = delete_me`, `user_id` пустой, `telegram_user_id` сохранён.
 
-**Админ-возврат** (необязательно): оплатите ещё раз и отправьте `/refund <charge_id>`.
-`charge_id` можно взять из
-`select telegram_payment_charge_id from purchases order by id desc limit 1;`.
+Повторную доставку одного и того же платежа вручную не воспроизвести. Её проверяют автотесты
+`test_repeated_successful_payment_is_ignored` и `test_successful_payment_twice_creates_one_purchase`.
 
-## 5. После проверки
+## 4. После проверки
 
-Верните в `.env` обычный токен, `TELEGRAM_TEST_ENVIRONMENT=false` и `PRESALE_ENABLED=false`.
+Верните свой `.env` из копии. Перед запуском для клиентов в `.env` сервера:
+
+- `BOT_TOKEN`: рабочий бот, не тестовый;
+- `PRICE_STARS=500` (или уберите строку: 500 по умолчанию);
+- `SUPPORT_CONTACT`: настоящий контакт;
+- `/terms`: условия проверены юристом;
+- `PRESALE_ENABLED=true` только когда решите открыть предзаказ.

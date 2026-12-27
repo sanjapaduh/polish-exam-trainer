@@ -69,6 +69,9 @@ The "Send to a friend" button shares the result card through inline mode. Enable
 - Everything is off by default: `PRESALE_ENABLED`, `SALES_ENABLED` (needs `TRAINER_ENABLED`).
 - Presale: start `PRESALE_START_DATE`, at most `PRESALE_LIMIT` buyers, refunds on request until 14 days
   after the start, and an automatic refund to everyone if the trainer is not on by the start date.
+- Manual check: a separate test bot in ordinary Telegram with `PRICE_STARS=1`, then a refund
+  (docs/stars_test_environment.md). Before selling: the production token, `PRICE_STARS=500`,
+  a real `SUPPORT_CONTACT` and checked `/terms`.
 - Exam sessions live in `EXAM_SCHEDULE` with their source and check date; access lasts until 23:59
   (Warsaw) of the last exam day.
 
@@ -123,6 +126,12 @@ uv run python -m polish_exam_trainer.check_questions questions/
 `ENVIRONMENT=development` (set in `.env.example`) enables `/dev_quiz`: a short quiz (4/1/1)
 from draft questions, marked as a draft and excluded from analytics. The default is `production`,
 where the command does not exist and the service refuses to start such a quiz.
+
+`DEV_DRAFTS_IN_QUIZ=true` (development only, refused in production) lets the full quiz (`/quiz`,
+the menu button) take draft questions too, each marked as a draft: results, the card and invitations
+can be tried before questions are reviewed. Unlike `/dev_quiz`, these attempts count in `/stats` and
+invitations of the development database. With `TRAINER_ENABLED=true` the trainer also shows
+draft tasks in development.
 
 ## Production
 
