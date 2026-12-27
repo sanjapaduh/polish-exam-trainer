@@ -40,6 +40,7 @@ from polish_exam_trainer.domain.b1_rules import (
     part_passed,
     weak_topics,
 )
+from polish_exam_trainer.domain.payment_rules import warsaw_start_of
 from polish_exam_trainer.locales.i18n import DEFAULT_LANGUAGE
 
 Clock = Callable[[], datetime]
@@ -120,11 +121,18 @@ class TrainerService:
             return True
         now = self._clock()
         granted = exists().where(TrainerGrant.user_id == user.id, TrainerGrant.expires_at > now)
-        paid = exists().where(
+        conditions = [
             Purchase.user_id == user.id,
             Purchase.status == PurchaseStatus.PAID,
             Purchase.access_until >= now,
+        ]
+        presale_open = self._settings.trainer_enabled or now >= warsaw_start_of(
+            self._settings.presale_start_date
         )
+        if not presale_open:
+            # A presale buys the trainer from PRESALE_START_DATE, not from the payment.
+            conditions.append(Purchase.is_presale.is_(False))
+        paid = exists().where(*conditions)
         return bool((await self._session.execute(select(granted | paid))).scalar())
 
     async def can_open(self, user: User) -> bool:

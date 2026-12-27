@@ -112,6 +112,8 @@ async def send_offer(
 ) -> None:
     language = pick_language(user, None)
     payments = PaymentService(session, settings, clock=clock)
+    if await send_existing_access(message, user, settings, translator, payments):
+        return
     offer = await payments.offer(user)
 
     if offer.mode == SaleMode.NONE:
@@ -150,6 +152,29 @@ async def send_offer(
     await message.answer(text, reply_markup=builder.as_markup())
 
 
+async def send_existing_access(
+    message: Message,
+    user: User,
+    settings: Settings,
+    translator: Translator,
+    payments: PaymentService,
+) -> bool:
+    """One active purchase per person: show it instead of selling again. True if shown."""
+    purchase = await payments.active_purchase(user)
+    if purchase is None:
+        return False
+    key = "already_presale" if payments.presale_waits_for_start(purchase) else "already_has_access"
+    await message.answer(
+        translator.t(
+            pick_language(user, None),
+            key,
+            start=fmt_date(settings.presale_start_date),
+            until=fmt_moment(purchase.access_until),
+        )
+    )
+    return True
+
+
 def terms_text(translator: Translator, language: str, settings: Settings) -> str:
     return translator.t(
         language,
@@ -170,6 +195,8 @@ async def send_invoice(
     payments: PaymentService,
 ) -> None:
     language = pick_language(user, None)
+    if await send_existing_access(message, user, settings, translator, payments):
+        return  # an old offer message: do not take a second payment
     exam = find_session(settings.exam_schedule, session_code)
     if exam is None or session_code not in {s.code for s in payments.sessions_on_sale()}:
         await message.answer(translator.t(language, "no_sessions"))
@@ -303,6 +330,7 @@ async def handle_pre_checkout(
     keys = {
         PreCheckoutError.PRESALE_FULL: "presale_full",
         PreCheckoutError.SALES_PAUSED: "sales_paused",
+        PreCheckoutError.ALREADY_PAID: "precheckout_already_paid",
     }
     key = keys.get(error, "precheckout_failed")
     await query.answer(ok=False, error_message=translator.t(language, key))
@@ -331,11 +359,20 @@ async def handle_successful_payment(
     if not result.created:
         return  # the same payment again: already handled
 
-    if result.over_limit:
-        await payments.refund_by_charge_id(
-            paid.telegram_payment_charge_id, telegram_refunder(bot), reason="over_limit"
+    if result.duplicate or result.over_limit:
+        reason = "duplicate" if result.duplicate else "over_limit"
+        done_key = "payment_duplicate" if result.duplicate else "payment_over_limit"
+        await refund_extra_payment(
+            message,
+            bot,
+            payments,
+            settings,
+            translator,
+            language,
+            paid.telegram_payment_charge_id,
+            reason,
+            done_key,
         )
-        await message.answer(translator.t(language, "payment_over_limit"))
         return
 
     purchase = result.purchase
@@ -347,6 +384,39 @@ async def handle_successful_payment(
             until=fmt_moment(purchase.access_until),
             start=fmt_date(settings.presale_start_date),
         )
+    )
+
+
+async def refund_extra_payment(
+    message: Message,
+    bot: Bot,
+    payments: PaymentService,
+    settings: Settings,
+    translator: Translator,
+    language: str,
+    charge_id: str,
+    reason: str,
+    done_key: str,
+) -> None:
+    """Refund a payment that should not have gone through; say so only if it really worked."""
+    status = await payments.refund_by_charge_id(charge_id, telegram_refunder(bot), reason=reason)
+    if status in (RefundStatus.REFUNDED, RefundStatus.ALREADY_REFUNDED):
+        await message.answer(translator.t(language, done_key))
+        return
+    # The purchase stays `paid`: an admin refunds it with /refund <charge_id>.
+    logger.warning("Refund of an extra payment failed: %s, status %s", reason, status.value)
+    await message.answer(translator.t(language, "payment_extra_refund_failed"))
+    from polish_exam_trainer.bot.admin_alerts import send_admin_alert
+
+    await send_admin_alert(
+        bot,
+        settings.admin_ids,
+        translator.t(
+            settings.default_admin_language,
+            "admin_extra_refund_failed",
+            reason=reason,
+            charge=charge_id,
+        ),
     )
 
 

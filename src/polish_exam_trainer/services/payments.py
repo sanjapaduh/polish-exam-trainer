@@ -59,6 +59,7 @@ class PreCheckoutError(StrEnum):
     PRESALE_FULL = "presale_full"
     UNKNOWN_USER = "unknown_user"
     BAD_PAYLOAD = "bad_payload"
+    ALREADY_PAID = "already_paid"  # the person already has active access
 
 
 class RefundStatus(StrEnum):
@@ -83,6 +84,8 @@ class PaymentResult:
     purchase: Purchase
     created: bool  # False: the same payment arrived again
     over_limit: bool  # a presale payment beyond the limit (two people paid at once)
+    # The person already had active access (two invoices paid at once): refund this one.
+    duplicate: bool = False
 
 
 def build_payload(mode: SaleMode, session_code: str) -> str:
@@ -181,6 +184,8 @@ class PaymentService:
             return PreCheckoutError.UNKNOWN_USER
         if not self.has_accepted_terms(user):
             return PreCheckoutError.TERMS_NOT_ACCEPTED
+        if await self.active_purchase(user) is not None:
+            return PreCheckoutError.ALREADY_PAID
         if session_code not in {s.code for s in self.sessions_on_sale()}:
             return PreCheckoutError.SESSION_UNAVAILABLE
         presale_full = await self._active_presale_count() >= self._settings.presale_limit
@@ -233,6 +238,8 @@ class PaymentService:
         )
         await self._session.commit()
 
+        if user is not None and await self._other_active_purchase(user, purchase):
+            return PaymentResult(purchase, created=True, over_limit=False, duplicate=True)
         over_limit = (
             purchase.is_presale
             and await self._active_presale_count() > self._settings.presale_limit
@@ -240,6 +247,29 @@ class PaymentService:
         return PaymentResult(purchase, created=True, over_limit=over_limit)
 
     # --- access ---------------------------------------------------------------------
+
+    async def _other_active_purchase(self, user: User, purchase: Purchase) -> bool:
+        result = await self._session.execute(
+            select(Purchase.id)
+            .where(
+                Purchase.user_id == user.id,
+                # Only an EARLIER purchase makes this one extra: if two payments are saved at
+                # the same moment, exactly one of them (the later) is refunded, never both.
+                Purchase.id < purchase.id,
+                Purchase.status == PurchaseStatus.PAID,
+                Purchase.access_until >= self._clock(),
+            )
+            .limit(1)
+        )
+        return result.first() is not None
+
+    def presale_waits_for_start(self, purchase: Purchase) -> bool:
+        """A presale purchase before the start date while the trainer is still off."""
+        return (
+            purchase.is_presale
+            and not self._settings.trainer_enabled
+            and self._clock() < warsaw_start_of(self._settings.presale_start_date)
+        )
 
     async def active_purchase(self, user: User) -> Purchase | None:
         result = await self._session.execute(
